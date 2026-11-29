@@ -28,8 +28,6 @@ enum SeedData {
                 ("Sommer in Norwegen", 0, 0, 220, 60),
                 ("Hütte am See reservieren\nAnzahlung bis Freitag überweisen", 0, 84, 220, 96),
                 ("Zugverbindung Oslo – Bergen prüfen, Sitzplatz auf der linken Seite buchen (Aussicht!)", 244, 0, 240, 112),
-                ("Packliste", 244, 136, 160, 60),
-                ("Wanderschuhe\nRegenjacke\nPowerbank\nKarte offline speichern\nSonnencreme", 428, 136, 200, 150),
                 ("Fähre nach Flåm? Fahrplan im Frühjahr nachsehen. Alternativ mit dem Bus über Voss, dann ein Tag Pause in Gudvangen und weiter am nächsten Morgen.", 0, 204, 220, 96),
                 ("Budget: 2.400 €", 508, 0, 160, 60),
             ]),
@@ -63,8 +61,88 @@ enum SeedData {
         if let media = model.boards().first(where: { $0.name == mediaBoardName }) {
             insertMedia(into: media, model: model)
         }
+        if let main = model.boards().first(where: { $0.name == mainBoardName }) {
+            insertOrganize(into: main, model: model)
+        }
         try? context.save()
-        model.selectedBoard = model.boards().first?.uid
+        model.selectedBoard = model.topBoards().first?.uid
+    }
+
+    static let nestedBoardName = "Norwegen"
+    static let deepBoardName = "Bergen"
+    static let lockedCardPrefix = "Budget"
+
+    /// Ordnen (S-031 bis S-038): Unterboards zwei Ebenen tief, eine Verknüpfung, eine Spalte,
+    /// drei Karten im Fach „Unsortiert“ und eine fixierte Karte. Alles lässt sich in der App so anlegen.
+    private static func insertOrganize(into main: Board, model: AppModel) {
+        let context = model.container.mainContext
+        var z = 100
+        func add(_ card: Card, to board: Board) {
+            card.zIndex = z
+            z += 1
+            context.insert(card)
+            card.board = board
+        }
+        func nested(_ name: String, in parent: Board, x: Double, y: Double) -> Board {
+            let board = Board(name: name, sortIndex: 0)
+            board.isNested = true
+            board.viewportX = 260
+            board.viewportY = 160
+            context.insert(board)
+            let card = Card(kind: .board, x: x, y: y, width: CardGeometry.boardCardSize.width, height: CardGeometry.boardCardSize.height)
+            card.refBoard = board.uid
+            add(card, to: parent)
+            return board
+        }
+        func text(_ t: String, _ x: Double, _ y: Double, _ w: Double = 200, _ h: Double = 60, on board: Board) -> Card {
+            let card = Card(kind: .text, x: x, y: y, width: w, height: h)
+            card.text = t
+            add(card, to: board)
+            return card
+        }
+        let norway = nested(nestedBoardName, in: main, x: 508, y: 84)
+        _ = text("Fjordtour mit dem Kajak", 0, 0, 220, 60, on: norway)
+        _ = text("Mitternachtssonne ab Mitte Mai", 0, 84, 220, 60, on: norway)
+        let bergen = nested(deepBoardName, in: norway, x: 244, y: 0)
+        _ = text("Fischmarkt am Hafen", 0, 0, 200, 60, on: bergen)
+        _ = text("Fløibanen hoch zum Aussichtspunkt", 224, 0, 220, 60, on: bergen)
+        let shortcut = Card(kind: .shortcut, x: 508, y: 224, width: CardGeometry.shortcutCardSize.width,
+                            height: CardGeometry.shortcutCardSize.height)
+        shortcut.refBoard = bergen.uid
+        add(shortcut, to: main)
+
+        // Spalte „Packliste“ mit drei Karten, angeordnet wie in der App.
+        let column = Card(kind: .column, x: 244, y: 136, width: 240, height: 100)
+        column.text = "Packliste"
+        add(column, to: main)
+        let items = ["Wanderschuhe", "Regenjacke und Fleece", "Powerbank und Ladekabel"].enumerated().map { i, t in
+            let card = text(t, 0, 0, 200, 40, on: main)
+            card.columnUID = column.uid
+            card.order = i
+            return card
+        }
+        let layout = ColumnLayout.layout(column: CGRect(x: column.x, y: column.y, width: column.width, height: 0),
+                                         members: items.map { .init(id: $0.uid, height: 40) })
+        for card in items {
+            guard let r = layout.rects[card.uid] else { continue }
+            (card.x, card.y, card.width, card.height) = (r.minX, r.minY, r.width, r.height)
+        }
+        column.height = layout.height
+
+        for card in main.cards where card.text.hasPrefix(lockedCardPrefix) { card.locked = true }
+
+        // Fach „Unsortiert“
+        let inbox: [(CardKind, String)] = [(.text, "Restaurant-Tipp von Lena"), (.link, "https://www.visitnorway.de"),
+                                           (.text, "Mückenschutz kaufen")]
+        for (i, (kind, value)) in inbox.enumerated() {
+            let card = Card(kind: kind, x: 0, y: 0, width: kind == .link ? CardGeometry.linkCardSize.width : 200,
+                            height: kind == .link ? CardGeometry.linkCardSize.height : 60)
+            if kind == .link { card.linkURL = value } else { card.text = value }
+            card.inInbox = true
+            card.order = i
+            add(card, to: main)
+        }
+        model.expandedBoards = [main.uid, norway.uid]
     }
 
     /// Bild- und Linkkarten (S-015 bis S-018): drei Bilder, eine Karte ohne Bilddatei und Links.

@@ -10,6 +10,8 @@ struct PinnwerkCommands: Commands {
     let hasBoard: Bool
     let selectedLink: Bool
     let hasSelection: Bool
+    let selectionLocked: Bool
+    let canGoUp: Bool
 
     var body: some Commands {
         SidebarCommands()
@@ -39,6 +41,12 @@ struct PinnwerkCommands: Commands {
             Button("Neue Textkarte") { model.canvas?.createTextCardInCenter() }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(!hasBoard)
+            Button("Neues Unterboard") { model.canvas?.use(.board) }
+                .keyboardShortcut("n", modifiers: [.command, .option])
+                .disabled(!hasBoard)
+            Button("Neue Spalte") { model.canvas?.use(.column) }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+                .disabled(!hasBoard)
             Button("Neuer Link …") { model.askForNewLink() }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
                 .disabled(!hasBoard)
@@ -57,6 +65,19 @@ struct PinnwerkCommands: Commands {
             }
             .keyboardShortcut("o")
             .disabled(!selectedLink)
+            Divider()
+            // Kürzel ⌥⌘↑/↓ verarbeitet die Fläche selbst (Pfeile nie als Menükürzel, siehe oben).
+            Menu("Anordnen") {
+                Button("Nach vorne holen") { model.canvas?.arrange(.forward) }
+                Button("Nach hinten legen") { model.canvas?.arrange(.backward) }
+                Button("Ganz nach vorne") { model.canvas?.arrange(.front) }
+                Button("Ganz nach hinten") { model.canvas?.arrange(.back) }
+            }
+            .disabled(!hasSelection)
+            Button(selectionLocked ? "Fixierung lösen" : "Position fixieren") { model.canvas?.toggleLock() }
+                .disabled(!hasSelection)
+            Button("In „Unsortiert“ legen") { model.canvas?.moveSelectionToInbox() }
+                .disabled(!hasSelection)
         }
         CommandGroup(before: .sidebar) {
             Button("Vergrößern") { model.canvas?.zoomStep(up: true) }
@@ -70,6 +91,12 @@ struct PinnwerkCommands: Commands {
                 .disabled(!hasBoard)
             Button("Alles zeigen") { model.canvas?.zoomToFit() }
                 .keyboardShortcut("9")
+                .disabled(!hasBoard)
+            Divider()
+            Button("Übergeordnetes Board") { model.openParent() }
+                .disabled(!canGoUp)
+            Button("Fach „Unsortiert“") { model.inboxOpen.toggle() }
+                .keyboardShortcut("u", modifiers: [.command, .shift])
                 .disabled(!hasBoard)
             Divider()
             Button("Vollbild") { NSApp.keyWindow?.toggleFullScreen(nil) }

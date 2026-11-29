@@ -46,6 +46,21 @@ wie sie auf dem Bildschirm erscheinen (128 bis 1024 Pixel aus dem Vorschaubild,
 Gemessen mit `PINNWERK_MESSUNG=1 swift test --scratch-path ~/Library/Developer/Pinnwerk/test-build --filter backupTiming`.
 Die Fläche selbst ist in Phase 8 unverändert: 60 Bilder/s, öffnen 127 ms, Speicher 202–212 MB.
 
+## Ordnen (Phase 9)
+
+Neues Datenmodell (Schema 2), Board-Karten, Spalten und das Fach „Unsortiert“. Gleicher Messlauf
+(`tools/bench.sh`, 500 Karten, davon 100 Bilder):
+
+| Messung | Wert |
+| --- | --- |
+| Verschieben 50 % und 10 % (alle 500 sichtbar), Zoomen 10–200 % | je 60 Bilder/s, 0 Bilder über 33 ms |
+| Hauptthread je Bild (Mittel) | 0,4–1,0 ms |
+| Board öffnen | 147 ms (Flächenaufbau 41 ms) |
+| Speicher bei 100 % | 91 MB |
+
+Öffnen dauert etwa 20 ms länger als in Phase 8. Gemessen wurde einmal; die Werte schwanken von Lauf zu Lauf.
+Spalten ordnen ihre Karten nur nach einer Änderung neu, nicht beim Verschieben oder Zoomen.
+
 ## So wird gemessen
 
 ```bash

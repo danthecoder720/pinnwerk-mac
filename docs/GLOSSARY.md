@@ -27,6 +27,14 @@ verwendet Pinnwerk Apples deutsche Standardwörter.
 | Sicherung | Eine `.pinnwerk-backup`-Datei mit allen Boards und Bildern | Backup, Export-Datei, Archiv |
 | Automatische Sicherung | Sicherung, die Pinnwerk vor „Ersetzen“ selbst im Ordner „Sicherungen“ anlegt | Wiederherstellungspunkt |
 | Hinweis | Kurze Meldung unten auf der Fläche, verschwindet nach 4 Sekunden | Toast, Banner, Popup |
+| Unterboard | Ein Board, das als Board-Karte in einem anderen Board liegt | Ordner, Unterseite, Kind-Board |
+| Board-Karte | Karte, die ein Unterboard zeigt (Name, Zahl der Karten); Doppelklick öffnet es | Ordnerkarte, Link |
+| Verknüpfung | Karte, die auf ein Board an anderer Stelle zeigt; Löschen lässt das Board unberührt | Alias, Link, Shortcut |
+| Spalte | Behälter mit Titel, der Karten untereinander ordnet | Liste, Stapel, Column |
+| Unsortiert | Fach je Board für Karten ohne festen Platz, oben rechts aufklappbar | Eingang, Inbox, Ablage |
+| Werkzeugleiste | Senkrechte Leiste links an der Fläche mit allen Kartenarten | Toolbar (das ist die Symbolleiste oben), Palette |
+| Pfadleiste | Weg zum gezeigten Unterboard oben links, zum Zurückspringen | Breadcrumb, Brotkrumen |
+| Fixiert | Karte, die sich nicht bewegen, in der Größe ändern oder löschen lässt | Gesperrt, Gepinnt |
 
 ## Aktionen
 
@@ -48,6 +56,11 @@ verwendet Pinnwerk Apples deutsche Standardwörter.
 | Im Browser öffnen | Adresse einer Linkkarte im Standardbrowser öffnen | Link folgen, Aufrufen |
 | Vergrößern / Verkleinern / Originalgröße | Zoomstufe ändern / auf 100 % | Reinzoomen, Rauszoomen |
 | Alles zeigen | Zoomstufe so wählen, dass alle Karten sichtbar sind | Einpassen, Zoom to fit |
+| Öffnen (Board) | Ein Unterboard oder das Ziel einer Verknüpfung zeigen | Hineingehen, Betreten |
+| In Board legen | Karten in ein anderes Board bringen | Verschieben (reserviert für die Fläche), Umziehen |
+| In „Unsortiert“ legen / Auf die Fläche legen | Karten ins Fach und zurück | Parken, Archivieren |
+| Anordnen | Untermenü: nach vorne holen, nach hinten legen, ganz nach vorne, ganz nach hinten | Ebene, Z-Reihenfolge |
+| Position fixieren / Fixierung lösen | Karte festsetzen und wieder lösen | Sperren, Pinnen |
 | Sicherung exportieren … | Alle Boards in eine Sicherung schreiben | Backup erstellen, Speichern unter |
 | Sicherung importieren … | Eine Sicherung einlesen | Wiederherstellen, Laden |
 | Hinzufügen (Import) | Boards der Sicherung zu den vorhandenen dazunehmen | Zusammenführen |

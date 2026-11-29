@@ -41,13 +41,25 @@ struct ContentView: View {
     @ViewBuilder
     private var detail: some View {
         if let board = boards.first(where: { $0.uid == model.selectedBoard }) {
-            BoardCanvas(board: board)
-                .overlay {
-                    if board.cards.isEmpty { EmptyBoardHint() }
+            ZStack {
+                BoardCanvas(board: board)
+                    .ignoresSafeArea(edges: .top)
+                if board.cards.allSatisfy({ $0.inInbox || $0.isDeleted }) { EmptyBoardHint() }
+                // Layout nah an gewohnten Board-Apps: Pfad und Werkzeuge links, Fach rechts.
+                VStack(alignment: .leading, spacing: Space.sm) {
+                    PathBar(board: board)
+                    ToolRail()
                 }
-                .navigationTitle(board.name)
-                .toolbar { BoardToolbar() }
-                .ignoresSafeArea(edges: .top)
+                .padding(Space.md)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                if model.inboxOpen {
+                    InboxPanel(board: board)
+                        .padding(Space.md)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                }
+            }
+            .navigationTitle(board.name)
+            .toolbar { BoardToolbar(board: board) }
         } else if boards.isEmpty {
             ContentUnavailableView {
                 Label("Noch keine Boards", systemImage: "square.on.square")
@@ -75,7 +87,11 @@ struct ContentView: View {
 
     private func deleteMessage(_ board: Board) -> String {
         let n = board.cards.count
-        let what = n == 0 ? "Das Board wird" : n == 1 ? "Das Board und seine Karte werden" : "Das Board und seine \(n) Karten werden"
+        let subs = BoardTree.descendants(of: board, in: model.container.mainContext).count
+        var what = n == 0 ? "Das Board wird" : n == 1 ? "Das Board und seine Karte werden" : "Das Board und seine \(n) Karten werden"
+        if subs > 0 {
+            what = subs == 1 ? "Das Board, seine Karten und sein Unterboard werden" : "Das Board, seine Karten und seine \(subs) Unterboards werden"
+        }
         return "\(what) endgültig gelöscht. Das kann nicht widerrufen werden."
     }
 }
@@ -87,7 +103,7 @@ private struct EmptyBoardHint: View {
 
     var body: some View {
         VStack(spacing: Space.md) {
-            Text("Doppelklicke, um eine Textkarte anzulegen, oder ziehe Bilder und Links hierher.")
+            Text("Doppelklicke, um eine Textkarte anzulegen, oder ziehe Werkzeuge, Bilder und Links hierher.")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -101,19 +117,13 @@ private struct EmptyBoardHint: View {
     }
 }
 
+/// Symbolleiste über der Fläche: Zoom und das Fach „Unsortiert“. Neue Karten kommen aus der
+/// Werkzeugleiste links an der Fläche.
 private struct BoardToolbar: ToolbarContent {
     @Environment(AppModel.self) private var model
+    let board: Board
 
     var body: some ToolbarContent {
-        ToolbarItemGroup {
-            Button("Neue Textkarte", systemImage: "note.text.badge.plus") { model.canvas?.createTextCardInCenter() }
-                .help("Eine Textkarte anlegen (⇧⌘N)")
-            Button("Neuer Link …", systemImage: "link.badge.plus") { model.askForNewLink() }
-                .help("Einen Link auf das Board legen (⇧⌘L)")
-            Button("Bild hinzufügen …", systemImage: "photo.badge.plus") { model.canvas?.chooseImages() }
-                .help("Ein Bild auf das Board holen (⇧⌘B)")
-        }
-        ToolbarSpacer(.fixed)
         ToolbarItem {
             Menu("\(model.zoomPercent) %") {
                 Button("Vergrößern") { model.canvas?.zoomStep(up: true) }
@@ -124,6 +134,19 @@ private struct BoardToolbar: ToolbarContent {
             .help("Zoomstufe ändern")
             .accessibilityLabel("Zoomstufe, \(model.zoomPercent) Prozent")
             .monospacedDigit()
+        }
+        ToolbarSpacer(.fixed)
+        ToolbarItem {
+            let count = board.cards.filter { $0.inInbox && !$0.isDeleted }.count
+            Button {
+                model.inboxOpen.toggle()
+            } label: {
+                Label(count == 0 ? "Unsortiert" : "Unsortiert \(count)", systemImage: model.inboxOpen ? "tray.fill" : "tray")
+                    .labelStyle(.titleAndIcon)
+                    .monospacedDigit()
+            }
+            .help(model.inboxOpen ? "Das Fach „Unsortiert“ schließen (⇧⌘U)" : "Das Fach „Unsortiert“ öffnen: Karten ablegen, die noch keinen Platz haben (⇧⌘U)")
+            .accessibilityLabel(count == 1 ? "Unsortiert, 1 Karte" : "Unsortiert, \(count) Karten")
         }
     }
 }
@@ -137,9 +160,8 @@ private struct Sidebar: View {
         @Bindable var model = model
         List(selection: $model.selectedBoard) {
             Section("Boards") {
-                ForEach(boards) { board in
-                    BoardRow(board: board)
-                        .tag(board.uid)
+                ForEach(boards.filter { !$0.isNested }) { board in
+                    BoardNode(board: board)
                 }
                 .onMove { model.moveBoards(from: $0, to: $1) }
             }
@@ -168,7 +190,7 @@ private struct Sidebar: View {
     }
 }
 
-private struct BoardRow: View {
+struct BoardRow: View {
     @Environment(AppModel.self) private var model
     let board: Board
     @State private var draft = ""
@@ -202,15 +224,20 @@ private struct BoardRow: View {
         .simultaneousGesture(TapGesture(count: 2).onEnded { model.renamingBoard = board.uid })
         .contextMenu {
             Button("Umbenennen") { model.renamingBoard = board.uid }
-            Divider()
-            Button("Board löschen …") { model.askToDelete(board.uid) }
+            if let canvas = model.canvas, canvas.board != nil, canvas.board?.uid != board.uid {
+                Button("Verknüpfung erstellen") { canvas.createShortcut(to: board.uid) }
+            }
+            if !board.isNested {
+                Divider()
+                Button("Board löschen …") { model.askToDelete(board.uid) }
+            }
         }
         .accessibilityAction(named: "Nach oben") { move(-1) }
         .accessibilityAction(named: "Nach unten") { move(1) }
     }
 
     private func move(_ step: Int) {
-        let list = model.boards()
+        let list = model.topBoards()
         guard let i = list.firstIndex(where: { $0.uid == board.uid }) else { return }
         let target = i + step
         guard target >= 0, target < list.count else { return }

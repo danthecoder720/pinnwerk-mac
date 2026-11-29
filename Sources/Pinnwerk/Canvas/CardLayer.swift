@@ -15,6 +15,8 @@ nonisolated final class CardLayer: CALayer {
     let uid: UUID
     private let textLayer = CardTextLayer()
     private let handleLayer = CAShapeLayer()
+    /// Kleines Schloss oben rechts bei fixierten Karten (S-037).
+    private let lockLayer = CALayer()
     /// Nur bei Bildkarten: das Bild, randlos in die Karte eingepasst.
     private var imageLayer: CALayer?
 
@@ -28,6 +30,12 @@ nonisolated final class CardLayer: CALayer {
     var isSelected = false { didSet { if oldValue != isSelected { restyle() } } }
     /// Hat die Fläche den Fokus? Sonst ist die Auswahl grau statt in der Akzentfarbe.
     var isActive = true { didSet { if oldValue != isActive && isSelected { restyle() } } }
+    /// S-037: fixiert. Zeigt ein Schloss, kein Griff.
+    var isLocked = false { didSet { if oldValue != isLocked { restyle(); layoutHandle() } } }
+    /// Karten in einer Spalte bekommen ihre Größe von der Spalte, darum kein Griff.
+    var canResize = true { didSet { if oldValue != canResize { restyle() } } }
+    /// Beim Ziehen über eine Board-Karte oder Spalte: Hier kann man loslassen (S-034, S-035).
+    var isDropTarget = false { didSet { if oldValue != isDropTarget { restyle() } } }
     var isEditing = false {
         didSet {
             textLayer.isHidden = isEditing || content == .image(missing: false)
@@ -53,6 +61,10 @@ nonisolated final class CardLayer: CALayer {
         handleLayer.anchorPoint = .zero
         handleLayer.isHidden = true
         addSublayer(handleLayer)
+        lockLayer.anchorPoint = .zero
+        lockLayer.isHidden = true
+        lockLayer.contentsGravity = .resizeAspect
+        addSublayer(lockLayer)
     }
 
     override init(layer: Any) {
@@ -99,6 +111,7 @@ nonisolated final class CardLayer: CALayer {
 
     private var textFrame: CGRect {
         if case .image = content { return bounds.insetBy(dx: 8, dy: 8) }
+        if case .column = content { return CGRect(x: Self.textInset.width, y: 10, width: max(bounds.width - 2 * Self.textInset.width, 1), height: max(bounds.height - 20, 1)) }
         return bounds.insetBy(dx: Self.textInset.width, dy: Self.textInset.height)
     }
 
@@ -143,26 +156,44 @@ nonisolated final class CardLayer: CALayer {
     private func restyle() {
         let appearance = appearance ?? NSAppearance.currentDrawing()
         let highContrast = self.highContrast
+        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         appearance.performAsCurrentDrawingAppearance {
-            backgroundColor = NSColor.controlBackgroundColor.cgColor
-            if isSelected || isEditing {
+            if case .column = content {
+                // Spalten sind ein ruhiger, leicht getönter Behälter; die Karten darin heben sich ab.
+                backgroundColor = NSColor.windowBackgroundColor.blended(withFraction: dark ? 0.08 : 0.05, of: .labelColor)?.cgColor
+            } else {
+                backgroundColor = NSColor.controlBackgroundColor.cgColor
+            }
+            if isDropTarget {
+                borderColor = NSColor.controlAccentColor.cgColor
+                borderWidth = 3 / zoom
+            } else if isSelected || isEditing {
                 borderColor = (isActive || isEditing ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).cgColor
                 borderWidth = 2 / zoom
             } else {
                 borderColor = (highContrast ? NSColor.labelColor : NSColor.separatorColor).cgColor
                 borderWidth = (highContrast ? 1.5 : 1) / zoom
             }
-            let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             shadowColor = NSColor.black.withAlphaComponent(dark ? 0.35 : 0.08).cgColor
             shadowRadius = (isEditing ? 8 : 3) / zoom
             shadowOffset = CGSize(width: 0, height: (isEditing ? 3 : 1) / zoom)
             handleLayer.fillColor = (isActive ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).cgColor
+            if isLocked {
+                let config = NSImage.SymbolConfiguration(pointSize: 24, weight: .semibold)
+                    .applying(.init(hierarchicalColor: .secondaryLabelColor))
+                let symbol = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: nil)?.withSymbolConfiguration(config)
+                var rect = CGRect(origin: .zero, size: symbol?.size ?? .zero)
+                lockLayer.contents = symbol?.cgImage(forProposedRect: &rect, context: nil, hints: nil)
+            }
         }
-        handleLayer.isHidden = !isSelected || isEditing
+        handleLayer.isHidden = !isSelected || isEditing || isLocked || !canResize
+        lockLayer.isHidden = !isLocked
     }
 
     /// Griff unten rechts: drei kurze Diagonalen in der Akzentfarbe.
     private func layoutHandle() {
+        let lock = 12 / zoom
+        lockLayer.frame = CGRect(x: bounds.width - lock - 6 / zoom, y: 6 / zoom, width: lock, height: lock)
         let size = CGFloat(CardGeometry.handleSize) / zoom
         handleLayer.frame = CGRect(x: bounds.width - size, y: bounds.height - size, width: size, height: size)
         let path = CGMutablePath()
@@ -230,6 +261,12 @@ nonisolated final class CardTextLayer: CALayer {
                 drawLink(title: title, domain: domain)
             case .image(let missing):
                 if missing { drawMissingImage() }
+            case .board(let name, let count):
+                drawBoard(name: name, count: count)
+            case .shortcut(let name, let missing):
+                drawShortcut(name: name, missing: missing)
+            case .column(let title, let empty):
+                drawColumn(title: title, empty: empty)
             }
         }
         NSGraphicsContext.current = previous
@@ -264,6 +301,56 @@ nonisolated final class CardTextLayer: CALayer {
         ]).draw(with: domainRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 
+    private func symbol(_ name: String, size: CGFloat, color: NSColor) -> NSImage? {
+        let config = NSImage.SymbolConfiguration(pointSize: size, weight: .medium).applying(.init(hierarchicalColor: color))
+        return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config)
+    }
+
+    /// Text in einer Zeile ab `y`; gibt die nächste freie Höhe zurück.
+    @discardableResult
+    private func line(_ text: String, font: NSFont, color: NSColor, y: CGFloat, x: CGFloat = 0, lines: Int = 1) -> CGFloat {
+        let height = ceil(font.ascender - font.descender + font.leading) * CGFloat(lines)
+        let rect = CGRect(x: x, y: y, width: max(bounds.width - x, 1), height: min(height, max(bounds.height - y, 1)))
+        NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color])
+            .draw(with: rect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        return y + height
+    }
+
+    /// Board-Karte (S-032): Symbol, Name halbfett, darunter die Zahl der Karten.
+    private func drawBoard(name: String, count: Int) {
+        if let icon = symbol("square.on.square", size: 22, color: .controlAccentColor) {
+            icon.draw(in: CGRect(origin: CGPoint(x: 0, y: 2), size: icon.size))
+        }
+        let y = line(name, font: .systemFont(ofSize: CardLayer.fontSize, weight: .semibold), color: .labelColor, y: 36, lines: 2)
+        let words = count == 0 ? "Leer" : count == 1 ? "1 Karte" : "\(count) Karten"
+        line(words, font: .systemFont(ofSize: 11), color: .secondaryLabelColor, y: min(y + 2, bounds.height - 14))
+    }
+
+    /// Verknüpfung (S-033): Pfeil-Symbol und Name; fehlt das Board, „Board gelöscht“.
+    private func drawShortcut(name: String, missing: Bool) {
+        let icon = symbol(missing ? "questionmark.square.dashed" : "arrow.up.forward.square", size: 15,
+                          color: missing ? .secondaryLabelColor : .controlAccentColor)
+        if let icon { icon.draw(in: CGRect(origin: CGPoint(x: 0, y: 1), size: icon.size)) }
+        let x: CGFloat = 26
+        let next = line(missing ? "Board gelöscht" : name, font: .systemFont(ofSize: CardLayer.fontSize, weight: .semibold),
+                        color: missing ? .secondaryLabelColor : .labelColor, y: 0, x: x)
+        line(missing ? "Die Verknüpfung führt ins Leere." : "Verknüpfung", font: .systemFont(ofSize: 11),
+             color: .secondaryLabelColor, y: next + 2, x: x)
+    }
+
+    /// Spalte (S-035): Titel oben, leer ein Hinweis in der Mitte.
+    private func drawColumn(title: String, empty: Bool) {
+        let font = NSFont.systemFont(ofSize: CardLayer.fontSize, weight: .semibold)
+        line(title.isEmpty ? "Titel" : title, font: font, color: title.isEmpty ? .tertiaryLabelColor : .labelColor, y: 2)
+        guard empty else { return }
+        let hint = NSAttributedString(string: "Karten hierher ziehen", attributes: [
+            .font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor,
+        ])
+        let size = hint.size()
+        let bodyTop = ColumnLayout.headerHeight - 10
+        hint.draw(at: CGPoint(x: (bounds.width - size.width) / 2, y: bodyTop + (ColumnLayout.emptyBodyHeight - size.height) / 2))
+    }
+
     /// Bildkarte ohne Datei (S-017): Bildsymbol und „Bild fehlt“ in der Mitte.
     private func drawMissingImage() {
         let config = NSImage.SymbolConfiguration(pointSize: 20, weight: .regular)
@@ -291,6 +378,9 @@ nonisolated enum CardContent: Equatable, Sendable {
     case text(String)
     case link(title: String, domain: String)
     case image(missing: Bool)
+    case board(name: String, count: Int)
+    case shortcut(name: String, missing: Bool)
+    case column(title: String, empty: Bool)
 }
 
 /// Das dezente Punktraster der Fläche (S-005). Ohne Zeichnen: Ein einziger Punkt wird von

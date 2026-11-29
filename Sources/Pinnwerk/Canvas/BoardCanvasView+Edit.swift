@@ -70,7 +70,10 @@ extension BoardCanvasView {
         let undoing = undoManager?.isUndoing == true
         if editingID != nil { endEditing() }
         let boards = CardHistory.apply(state, in: context)
-        if let target = boards.first, target != board?.uid, let other = model?.board(target) {
+        // Betrifft der Schritt das gezeigte Board, bleibt es; sonst wechselt die Fläche dorthin.
+        if let current = board?.uid, boards.contains(current) {
+            reloadCards()
+        } else if let target = boards.first, let other = model?.board(target) {
             model?.selectedBoard = target
             show(other)
         } else {
@@ -133,7 +136,7 @@ extension BoardCanvasView {
     /// Schreibt die Auswahl in die Zwischenablage: vollständig für Pinnwerk, als reiner Text für andere Apps.
     @discardableResult
     func writeSelection(to pasteboard: NSPasteboard) -> Bool {
-        let snapshots = selection.compactMap { cards[$0].map(CardSnapshot.init) }
+        let snapshots = expanded(selection).compactMap { cards[$0].map(CardSnapshot.init) }
         guard !snapshots.isEmpty, let store = model?.images else { return false }
         var paths: [String: String] = [:]
         for card in snapshots where card.kind == .image && store.exists(card.imageFile) {
@@ -150,20 +153,35 @@ extension BoardCanvasView {
     /// Setzt Pinnwerk-Karten ein: neue IDs, eigene Bildkopien, mittig um `point`.
     @discardableResult
     func insertCards(_ payload: CardClipboard.Payload, at point: CGPoint, name: String) async -> [UUID] {
-        guard let board, let context = board.modelContext, let store = model?.images else { return [] }
-        let boardID = board.uid
-        var placed = CardClipboard.placed(payload.cards, centeredAt: point, boardUID: boardID,
+        guard let board, let store = model?.images else { return [] }
+        let placed = CardClipboard.placed(payload.cards, centeredAt: point, boardUID: board.uid,
                                           frontZ: CardGeometry.frontZ(items))
-        placed = await copyImages(placed, paths: payload.imagePaths, store: store)
+        let ids = await insertSnapshots(placed, images: store, paths: payload.imagePaths)
+        if !ids.isEmpty { registerCreated(ids, name: name) }
+        return ids
+    }
+
+    /// Neue Karten aus Vorlagen anlegen: eigene Bildkopien, Spalten ordnen sich, Auswahl.
+    /// `paths` nennt die Bilddateien; ohne Angabe die Dateien im eigenen Bilder-Ordner.
+    func insertSnapshots(_ snapshots: [CardSnapshot], images store: ImageStore, paths: [String: String]? = nil) async -> [UUID] {
+        guard let board, let context = board.modelContext else { return [] }
+        let boardID = board.uid
+        var files = paths ?? [:]
+        if paths == nil {
+            for card in snapshots where card.kind == .image && store.exists(card.imageFile) {
+                files[card.imageFile] = store.fileURL(card.imageFile).path
+            }
+        }
+        let placed = await copyImages(snapshots, paths: files, store: store)
         guard self.board?.uid == boardID else { return [] }
         var state: [UUID: CardSnapshot?] = [:]
         for card in placed { state[card.uid] = card }
         CardHistory.apply(state, in: context)
         reloadCards()
+        relayoutColumns(placed.filter { $0.kind == .column }.map(\.uid))
         let ids = placed.map(\.uid)
         selection = Set(ids)
         updateAccessibility()
-        registerCreated(ids, name: name)
         model?.scheduleSave()
         return ids
     }
@@ -189,24 +207,12 @@ extension BoardCanvasView {
 
     @discardableResult
     func duplicateSelection() async -> [UUID] {
-        guard editingID == nil, let board, let context = board.modelContext, let store = model?.images else { return [] }
-        let originals = selection.compactMap { cards[$0].map(CardSnapshot.init) }
+        guard editingID == nil, let board, let store = model?.images else { return [] }
+        let originals = expanded(selection).compactMap { cards[$0].map(CardSnapshot.init) }
         guard !originals.isEmpty else { return [] }
-        var paths: [String: String] = [:]
-        for card in originals where card.kind == .image && store.exists(card.imageFile) {
-            paths[card.imageFile] = store.fileURL(card.imageFile).path
-        }
-        let copies = await copyImages(CardClipboard.duplicated(originals, boardUID: board.uid, frontZ: CardGeometry.frontZ(items)),
-                                      paths: paths, store: store)
-        var state: [UUID: CardSnapshot?] = [:]
-        for card in copies { state[card.uid] = card }
-        CardHistory.apply(state, in: context)
-        reloadCards()
-        let ids = copies.map(\.uid)
-        selection = Set(ids)
-        updateAccessibility()
-        registerCreated(ids, name: "Duplizieren")
-        model?.scheduleSave()
+        let copies = CardClipboard.duplicated(originals, boardUID: board.uid, frontZ: CardGeometry.frontZ(items))
+        let ids = await insertSnapshots(copies, images: store)
+        if !ids.isEmpty { registerCreated(ids, name: "Duplizieren") }
         return ids
     }
 }

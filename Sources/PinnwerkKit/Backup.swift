@@ -15,7 +15,7 @@ public enum Backup {
     public static let fileExtension = "pinnwerk-backup"
     public static let formatName = "pinnwerk-backup"
     /// Steigt, wenn sich der Aufbau von boards.json ändert. Ältere Versionen bleiben lesbar.
-    public static let formatVersion = 1
+    public static let formatVersion = 2
     static let manifestName = "boards.json"
     static let imagesFolder = "Images"
 
@@ -29,6 +29,8 @@ public enum Backup {
         public var viewportX: Double
         public var viewportY: Double
         public var zoom: Double
+        /// Ab Version 2: Unterboard (liegt als Board-Karte in einem anderen Board).
+        public var isNested: Bool = false
         public var cards: [CardSnapshot]
 
         public init(_ board: Board) {
@@ -39,8 +41,25 @@ public enum Backup {
             viewportX = board.viewportX
             viewportY = board.viewportY
             zoom = board.zoom
+            isNested = board.isNested
             cards = board.cards.filter { !$0.isDeleted }.map(CardSnapshot.init)
                 .sorted { ($0.zIndex, $0.uid.uuidString) < ($1.zIndex, $1.uid.uuidString) }
+        }
+
+        enum CodingKeys: String, CodingKey { case uid, name, sortIndex, createdAt, viewportX, viewportY, zoom, isNested, cards }
+
+        /// Liest auch Sicherungen von Version 1 (ohne isNested).
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            uid = try c.decode(UUID.self, forKey: .uid)
+            name = try c.decode(String.self, forKey: .name)
+            sortIndex = try c.decode(Int.self, forKey: .sortIndex)
+            createdAt = try c.decode(Date.self, forKey: .createdAt)
+            viewportX = try c.decode(Double.self, forKey: .viewportX)
+            viewportY = try c.decode(Double.self, forKey: .viewportY)
+            zoom = try c.decode(Double.self, forKey: .zoom)
+            isNested = try c.decodeIfPresent(Bool.self, forKey: .isNested) ?? false
+            cards = try c.decode([CardSnapshot].self, forKey: .cards)
         }
     }
 
@@ -277,7 +296,7 @@ public enum Backup {
     public struct Result: Equatable, Sendable {
         public var boards: Int
         public var cards: Int
-        /// Die Boards der Sicherung in der neuen Datenbank, in ihrer Reihenfolge.
+        /// Die Boards der Sicherung oben in der Seitenleiste (ohne Unterboards), in ihrer Reihenfolge.
         public var boardIDs: [UUID]
     }
 
@@ -297,10 +316,17 @@ public enum Backup {
             var nextIndex = (existing.map(\.sortIndex).max() ?? -1) + 1
             var ids: [UUID] = []
             var cardCount = 0
+            // „Hinzufügen“ vergibt neue IDs; Verweise auf Boards und Spalten ziehen mit.
+            var boardIDs: [UUID: UUID] = [:], cardIDs: [UUID: UUID] = [:]
+            for record in manifest.boards {
+                boardIDs[record.uid] = mode == .replace ? record.uid : UUID()
+                for card in record.cards { cardIDs[card.uid] = mode == .replace ? card.uid : UUID() }
+            }
             for record in manifest.boards.sorted(by: { $0.sortIndex < $1.sortIndex }) {
                 let board = Board(name: record.name, sortIndex: nextIndex)
                 nextIndex += 1
-                board.uid = mode == .replace ? record.uid : UUID()
+                board.uid = boardIDs[record.uid]!
+                board.isNested = record.isNested
                 board.createdAt = record.createdAt
                 board.viewportX = record.viewportX
                 board.viewportY = record.viewportY
@@ -309,7 +335,9 @@ public enum Backup {
                 for snapshot in record.cards {
                     let card = Card(kind: snapshot.kind, x: snapshot.x, y: snapshot.y)
                     snapshot.write(to: card)
-                    card.uid = mode == .replace ? snapshot.uid : UUID()
+                    card.uid = cardIDs[snapshot.uid]!
+                    card.refBoard = snapshot.refBoard.flatMap { boardIDs[$0] ?? (mode == .replace ? $0 : nil) }
+                    card.columnUID = snapshot.columnUID.flatMap { cardIDs[$0] }
                     if card.kind == .image {
                         // Fehlt das Bild in der Sicherung, zeigt die Karte „Bild fehlt“.
                         card.imageFile = imageMapping[snapshot.imageFile] ?? snapshot.imageFile
@@ -318,10 +346,10 @@ public enum Backup {
                     card.board = board
                     cardCount += 1
                 }
-                ids.append(board.uid)
+                if !record.isNested { ids.append(board.uid) }
             }
             try context.save()
-            return Result(boards: ids.count, cards: cardCount, boardIDs: ids)
+            return Result(boards: manifest.boards.count, cards: cardCount, boardIDs: ids)
         } catch {
             context.rollback()
             throw BackupError.writeFailed

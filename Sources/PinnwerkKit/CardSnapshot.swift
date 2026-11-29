@@ -16,6 +16,12 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
     public var imageFile: String
     public var createdAt: Date
     public var modifiedAt: Date
+    /// Ab Schema 2 (Phase 9). Fehlen sie in einer älteren Sicherung, gelten die Standardwerte.
+    public var refBoard: UUID? = nil
+    public var columnUID: UUID? = nil
+    public var order: Int = 0
+    public var inInbox: Bool = false
+    public var locked: Bool = false
 
     public init(_ card: Card) {
         uid = card.uid
@@ -32,6 +38,35 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         imageFile = card.imageFile
         createdAt = card.createdAt
         modifiedAt = card.modifiedAt
+        refBoard = card.refBoard
+        columnUID = card.columnUID
+        order = card.order
+        inInbox = card.inInbox
+        locked = card.locked
+    }
+
+    /// Liest auch Karten aus Sicherungen und der Zwischenablage von Version 1, ohne die neuen Felder.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        uid = try c.decode(UUID.self, forKey: .uid)
+        boardUID = try c.decodeIfPresent(UUID.self, forKey: .boardUID)
+        kindRaw = try c.decode(String.self, forKey: .kindRaw)
+        x = try c.decode(Double.self, forKey: .x)
+        y = try c.decode(Double.self, forKey: .y)
+        width = try c.decode(Double.self, forKey: .width)
+        height = try c.decode(Double.self, forKey: .height)
+        zIndex = try c.decode(Int.self, forKey: .zIndex)
+        text = try c.decode(String.self, forKey: .text)
+        linkURL = try c.decode(String.self, forKey: .linkURL)
+        linkTitle = try c.decode(String.self, forKey: .linkTitle)
+        imageFile = try c.decode(String.self, forKey: .imageFile)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        modifiedAt = try c.decode(Date.self, forKey: .modifiedAt)
+        refBoard = try c.decodeIfPresent(UUID.self, forKey: .refBoard)
+        columnUID = try c.decodeIfPresent(UUID.self, forKey: .columnUID)
+        order = try c.decodeIfPresent(Int.self, forKey: .order) ?? 0
+        inInbox = try c.decodeIfPresent(Bool.self, forKey: .inInbox) ?? false
+        locked = try c.decodeIfPresent(Bool.self, forKey: .locked) ?? false
     }
 
     public var kind: CardKind { CardKind(rawValue: kindRaw) ?? .text }
@@ -51,6 +86,11 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         card.imageFile = imageFile
         card.createdAt = createdAt
         card.modifiedAt = modifiedAt
+        if card.refBoard != refBoard { card.refBoard = refBoard }
+        if card.columnUID != columnUID { card.columnUID = columnUID }
+        if card.order != order { card.order = order }
+        if card.inInbox != inInbox { card.inInbox = inInbox }
+        if card.locked != locked { card.locked = locked }
     }
 }
 
@@ -139,7 +179,8 @@ public enum CardClipboard {
             case .link:
                 let title = card.linkTitle.trimmingCharacters(in: .whitespacesAndNewlines)
                 return title.isEmpty ? card.linkURL : "\(title)\n\(card.linkURL)"
-            case .image: return nil
+            case .column, .board: return card.text.isEmpty ? nil : card.text
+            case .image, .shortcut: return nil
             }
         }.joined(separator: "\n\n")
     }
@@ -160,17 +201,31 @@ public enum CardClipboard {
         copies(cards, dx: duplicateOffset, dy: duplicateOffset, boardUID: boardUID, frontZ: frontZ, now: now)
     }
 
+    /// ⌥-Ziehen (S-038): Kopien um einen beliebigen Versatz.
+    public static func offsetCopies(_ cards: [CardSnapshot], dx: Double, dy: Double, boardUID: UUID,
+                                    frontZ: Int, now: Date = .now) -> [CardSnapshot] {
+        copies(cards, dx: dx, dy: dy, boardUID: boardUID, frontZ: frontZ, now: now)
+    }
+
+    /// Kopien bekommen neue IDs. Karten in einer mitkopierten Spalte stecken in der Kopie der
+    /// Spalte, sonst liegen sie frei. Ein Unterboard gehört genau einer Board-Karte; Kopien
+    /// davon werden darum Verknüpfungen zum selben Board (S-033). Nichts landet im Fach „Unsortiert“.
     private static func copies(_ cards: [CardSnapshot], dx: Double, dy: Double, boardUID: UUID,
                                frontZ: Int, now: Date) -> [CardSnapshot] {
-        cards.sorted { $0.zIndex < $1.zIndex }.enumerated().map { index, original in
+        var newIDs: [UUID: UUID] = [:]
+        for card in cards { newIDs[card.uid] = UUID() }
+        return cards.sorted { $0.zIndex < $1.zIndex }.enumerated().map { index, original in
             var copy = original
-            copy.uid = UUID()
+            copy.uid = newIDs[original.uid]!
             copy.boardUID = boardUID
             copy.x += dx
             copy.y += dy
             copy.zIndex = frontZ + index
             copy.createdAt = now
             copy.modifiedAt = now
+            copy.columnUID = original.columnUID.flatMap { newIDs[$0] }
+            copy.inInbox = false
+            if copy.kind == .board { copy.kindRaw = CardKind.shortcut.rawValue }
             return copy
         }
     }

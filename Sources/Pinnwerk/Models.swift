@@ -9,7 +9,19 @@ import PinnwerkKit
 final class AppModel {
     let container: ModelContainer
     /// Das ausgewählte Board, über seine feste uid.
-    var selectedBoard: UUID? { didSet { MenuState.shared.update(hasBoard: selectedBoard != nil) } }
+    var selectedBoard: UUID? {
+        didSet {
+            MenuState.shared.update(hasBoard: selectedBoard != nil)
+            revealInSidebar(selectedBoard)
+        }
+    }
+    /// Aufgeklappte Boards in der Seitenleiste (S-032).
+    var expandedBoards: Set<UUID> = []
+    /// Fach „Unsortiert“ offen (S-036), Karten werden gerade darüber gezogen, und wo es liegt
+    /// (in Koordinaten der Fläche, oben links).
+    var inboxOpen = false
+    var inboxHover = false
+    @ObservationIgnored var inboxFrame: CGRect = .zero
     /// Board, dessen Name gerade in der Seitenleiste bearbeitet wird (S-001, S-002).
     var renamingBoard: UUID?
     /// Board, für das die Rückfrage „löschen?“ offen ist (S-003).
@@ -80,6 +92,53 @@ final class AppModel {
         (try? context.fetch(FetchDescriptor<Board>(sortBy: [SortDescriptor(\.sortIndex)]))) ?? []
     }
 
+    /// Boards oben in der Seitenleiste, ohne Unterboards.
+    func topBoards() -> [Board] { boards().filter { !$0.isNested } }
+
+    func children(of board: Board) -> [Board] { BoardTree.children(of: board, in: context) }
+
+    /// Alle erreichbaren Boards als Baum, mit Tiefe (für „Verschieben nach“).
+    func boardOutline() -> [(Board, Int)] {
+        var result: [(Board, Int)] = []
+        var seen: Set<UUID> = []
+        func walk(_ board: Board, _ depth: Int) {
+            guard seen.insert(board.uid).inserted else { return }
+            result.append((board, depth))
+            for child in children(of: board) { walk(child, depth + 1) }
+        }
+        for board in topBoards() { walk(board, 0) }
+        return result
+    }
+
+    /// Weg von oben bis zum Board (für die Pfadleiste).
+    func path(to board: Board) -> [Board] { BoardTree.path(to: board, in: context) }
+
+    /// Ein Board öffnen (Doppelklick auf eine Board-Karte, Pfadleiste, Seitenleiste).
+    func open(_ uid: UUID) {
+        guard board(uid) != nil else { return }
+        selectedBoard = uid
+    }
+
+    /// ⌘↑: zum übergeordneten Board.
+    func openParent() {
+        guard let current = board(selectedBoard), let parent = BoardTree.parent(of: current, in: context) else { return }
+        selectedBoard = parent.uid
+    }
+
+    /// Die Seitenleiste klappt die Boards über dem gewählten auf.
+    private func revealInSidebar(_ uid: UUID?) {
+        guard let board = board(uid) else { return }
+        let ancestors = path(to: board).dropLast().map(\.uid)
+        if !Set(ancestors).isSubset(of: expandedBoards) { expandedBoards.formUnion(ancestors) }
+        MenuState.shared.update(canGoUp: ancestors.count > 0)
+    }
+
+    /// Beim Start: Unterboards, deren Board-Karte gelöscht wurde, samt Inhalt entfernen.
+    /// Bis dahin bleiben sie, damit ⌘Z sie zurückholen kann.
+    func removeOrphanBoards() {
+        BoardTree.removeOrphans(in: context)
+    }
+
     func board(_ uid: UUID?) -> Board? {
         guard let uid else { return nil }
         return boards().first { $0.uid == uid }
@@ -89,7 +148,7 @@ final class AppModel {
     /// und markiert den Namen zum Umbenennen.
     @discardableResult
     func addBoard(rename: Bool = true) -> Board {
-        let existing = boards()
+        let existing = topBoards()
         let board = Board(name: BoardName.nextDefault(existing: existing.map(\.name)),
                           sortIndex: (existing.map(\.sortIndex).max() ?? -1) + 1)
         context.insert(board)
@@ -113,23 +172,28 @@ final class AppModel {
 
     /// S-003: Rückfrage anzeigen.
     func askToDelete(_ uid: UUID?) {
-        guard let uid, board(uid) != nil else { return }
+        guard let uid, let board = board(uid) else { return }
+        if board.isNested {
+            showNotice("Ein Unterboard löschst du über seine Karte auf dem Board darüber.")
+            return
+        }
         boardToDelete = uid
     }
 
-    /// S-003: löscht das Board samt Karten und wählt das Board darüber aus.
+    /// S-003: löscht das Board samt Karten und Unterboards und wählt das Board darüber aus.
     func deleteBoard(_ board: Board) {
-        let list = boards()
+        let list = topBoards()
         let index = list.firstIndex { $0.uid == board.uid } ?? 0
+        for sub in BoardTree.descendants(of: board, in: context) { context.delete(sub) }
         context.delete(board)
         saveNow()
-        let rest = boards()
+        let rest = topBoards()
         selectedBoard = rest.isEmpty ? nil : rest[max(0, min(index - 1, rest.count - 1))].uid
     }
 
     /// S-004: neue Reihenfolge aus der Seitenleiste übernehmen.
     func moveBoards(from source: IndexSet, to destination: Int) {
-        for (index, board) in BoardOrder.moved(boards(), from: source, to: destination).enumerated()
+        for (index, board) in BoardOrder.moved(topBoards(), from: source, to: destination).enumerated()
         where board.sortIndex != index {
             board.sortIndex = index
         }
@@ -149,6 +213,12 @@ final class MenuState: ObservableObject {
     /// Mindestens eine Karte ist ausgewählt (für Duplizieren ⌘D).
     @Published private(set) var hasSelection = false
     func update(hasSelection: Bool) { if self.hasSelection != hasSelection { self.hasSelection = hasSelection } }
+    /// Alle ausgewählten Karten sind fixiert (Menü „Fixierung lösen“ statt „Position fixieren“).
+    @Published private(set) var selectionLocked = false
+    func update(selectionLocked: Bool) { if self.selectionLocked != selectionLocked { self.selectionLocked = selectionLocked } }
+    /// Das gezeigte Board ist ein Unterboard (Menü „Übergeordnetes Board“).
+    @Published private(set) var canGoUp = false
+    func update(canGoUp: Bool) { if self.canGoUp != canGoUp { self.canGoUp = canGoUp } }
 }
 
 /// Was das Link-Sheet zeigt: einen neuen Link (an `point` oder in der Mitte) oder eine
@@ -198,6 +268,7 @@ extension AppModel {
     /// Start in den Papierkorb des Macs. Von dort lassen sie sich zurückholen.
     /// Läuft nur, wenn die Datenbank sicher gelesen wurde.
     func moveUnusedImagesToTrash() {
+        removeOrphanBoards()
         guard let cards = try? container.mainContext.fetch(FetchDescriptor<Card>()) else { return }
         let referenced = Set(cards.map(\.imageFile).filter { !$0.isEmpty })
         for url in images.orphans(referenced: referenced) {

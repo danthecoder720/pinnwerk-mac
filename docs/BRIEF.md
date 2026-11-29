@@ -50,5 +50,5 @@ eigenen Testdatenbank im Arbeitsspeicher.
 
 ## Nicht in Version 1
 - Unterboards, Aufgabenlisten, Spalten, Verbindungslinien, Suche, Export als PDF oder Bild (später)
-- Linkvorschauen und alle anderen Netzwerkabrufe
+- Netzwerkabrufe, außer der Linkvorschau auf Knopfdruck (ab Phase 14, Entscheidung vom 29.11.2026)
 - Konten, Synchronisation, iPhone-App, Bezahlfunktionen, Veröffentlichung

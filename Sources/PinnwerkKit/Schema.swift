@@ -70,20 +70,95 @@ public enum SchemaV1: VersionedSchema {
     }
 }
 
-public enum CardKind: String, Codable, Sendable, CaseIterable {
-    case text, image, link
+/// Version 2 (Phase 9, Ordnen): Unterboards, Board-Verknüpfungen, Spalten, Fach „Unsortiert“,
+/// fixierte Karten. Nur neue Felder mit Standardwerten, darum reicht eine leichte Migration.
+public enum SchemaV2: VersionedSchema {
+    public static let versionIdentifier = Schema.Version(2, 0, 0)
+    public static var models: [any PersistentModel.Type] { [Board.self, Card.self] }
+
+    @Model
+    public final class Board {
+        public var uid: UUID = UUID()
+        public var name: String = ""
+        public var sortIndex: Int = 0
+        public var createdAt: Date = Date.now
+        public var viewportX: Double = 0
+        public var viewportY: Double = 0
+        public var zoom: Double = 1
+        /// Neu in V2: Das Board liegt als Board-Karte in einem anderen Board (S-032).
+        /// Sein übergeordnetes Board ist das Board der Karte, die darauf zeigt. Zeigt keine
+        /// Karte mehr darauf (gelöscht), ist es verwaist und wird beim nächsten Start aufgeräumt.
+        public var isNested: Bool = false
+        @Relationship(deleteRule: .cascade, inverse: \Card.board)
+        public var cards: [Card] = []
+
+        public init(name: String, sortIndex: Int) {
+            self.name = name
+            self.sortIndex = sortIndex
+        }
+    }
+
+    @Model
+    public final class Card {
+        public var uid: UUID = UUID()
+        public var board: Board?
+        public var kindRaw: String = CardKind.text.rawValue
+        public var x: Double = 0
+        public var y: Double = 0
+        public var width: Double = 200
+        public var height: Double = 120
+        public var zIndex: Int = 0
+        /// Text, bei Spalten der Titel.
+        public var text: String = ""
+        public var linkURL: String = ""
+        public var linkTitle: String = ""
+        public var imageFile: String = ""
+        public var createdAt: Date = Date.now
+        public var modifiedAt: Date = Date.now
+        /// Neu in V2: Board-Karten und Verknüpfungen zeigen auf dieses Board (S-032, S-033).
+        public var refBoard: UUID?
+        /// Neu in V2: Die Karte steckt in dieser Spalte, an Stelle `order` (S-035).
+        public var columnUID: UUID?
+        /// Neu in V2: Reihenfolge in der Spalte bzw. im Fach „Unsortiert“.
+        public var order: Int = 0
+        /// Neu in V2: Die Karte liegt im Fach „Unsortiert“ ihres Boards, nicht auf der Fläche (S-036).
+        public var inInbox: Bool = false
+        /// Neu in V2: „Position fixieren“ (S-037).
+        public var locked: Bool = false
+
+        public var kind: CardKind {
+            get { CardKind(rawValue: kindRaw) ?? .text }
+            set { kindRaw = newValue.rawValue }
+        }
+
+        public init(kind: CardKind, x: Double, y: Double, width: Double = 200, height: Double = 120) {
+            self.kindRaw = kind.rawValue
+            self.x = x
+            self.y = y
+            self.width = width
+            self.height = height
+        }
+    }
 }
 
-public typealias Board = SchemaV1.Board
-public typealias Card = SchemaV1.Card
+public enum CardKind: String, Codable, Sendable, CaseIterable {
+    case text, image, link
+    /// Phase 9: Board-Karte (Unterboard), Verknüpfung zu einem Board, Spalte.
+    case board, shortcut, column
+}
+
+public typealias Board = SchemaV2.Board
+public typealias Card = SchemaV2.Card
 
 public enum PinnwerkMigrationPlan: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] { [SchemaV1.self] }
-    public static var stages: [MigrationStage] { [] }
+    public static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self] }
+    public static var stages: [MigrationStage] {
+        [.lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self)]
+    }
 }
 
 public enum PinnwerkStore {
-    public static var schema: Schema { Schema(versionedSchema: SchemaV1.self) }
+    public static var schema: Schema { Schema(versionedSchema: SchemaV2.self) }
 
     /// Öffnet die Datenbank an `url` mit Migrationsplan.
     public static func container(at url: URL) throws -> ModelContainer {

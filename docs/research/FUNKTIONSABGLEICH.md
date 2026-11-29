@@ -83,7 +83,7 @@ Schema mit Migration und einen Test, dass eine Datenbank aus Version 1 ohne Verl
 
 | Phase | Inhalt | Warum in dieser Reihenfolge |
 |---|---|---|
-| 9 Ordnen | neues Layout (Hinzufügen-Menü, Informationsbereich, Seitenleiste als Baum, Pfadleiste), Unterboards, Board-Verknüpfungen, Karten in andere Boards ziehen, Spalten, Eingangsfach „Unsortiert“, nach vorne/hinten, fixieren, ⌥-Ziehen | Grundgerüst, auf dem alle neuen Kartenarten aufbauen; braucht als Erstes das neue Schema |
+| 9 Ordnen ✓ | neues Layout (Hinzufügen-Menü, Informationsbereich, Seitenleiste als Baum, Pfadleiste), Unterboards, Board-Verknüpfungen, Karten in andere Boards ziehen, Spalten, Eingangsfach „Unsortiert“, nach vorne/hinten, fixieren, ⌥-Ziehen | Grundgerüst, auf dem alle neuen Kartenarten aufbauen; braucht als Erstes das neue Schema |
 | 10 Planen | Aufgabenkarte mit Fälligkeit und Erinnerung, Farbkarte mit Pipette, Kartenfarben, Linien und Pfeile | kleine, eigenständige Kartenarten |
 | 11 Schreiben | Textformatierung, Dokumentkarte, Tabellenkarte | betrifft den Texteditor, darum zusammen |
 | 12 Medien | Dateikarte (PDF, Audio, Video), Bildunterschrift, Bild freistellen, Zeichnen | größere Dateien, eigene Messung |
@@ -91,14 +91,29 @@ Schema mit Migration und einen Test, dass eine Datenbank aus Version 1 ohne Verl
 | 14 Zeigen | Präsentieren, Board exportieren (PDF, PNG, Markdown, Text, ZIP), Dienste-Menü, Linkvorschau falls E1 ja; Gesamttest | zum Schluss, weil Export alle Kartenarten kennen muss |
 
 
-## Übersichtliches Layout (eigene Gestaltung, nach den Regeln von macOS)
+## Entschieden am 29.11.2026
 
-Mit doppelt so vielen Kartenarten wird Platz knapp. Damit es übersichtlich bleibt:
-- **Symbolleiste** bleibt kurz: ein Knopf „Hinzufügen“ mit Menü (alle Kartenarten in Gruppen
-  „Text“, „Medien“, „Ordnen“), daneben nur die drei häufigsten Arten, dann Zoom.
-- **Informationsbereich rechts** (ein- und ausblendbar, ⌥⌘I) zeigt, was zur ausgewählten Karte
-  gehört: Farbe, Labels, Fixieren, Farbformat, Fälligkeit. So braucht keine Karte eigene Knöpfe.
-- **Seitenleiste** wird ein Baum: Boards mit ihren Unterboards zum Aufklappen, darunter
-  „Papierkorb“. Über der Fläche eine Pfadleiste, wenn man in einem Unterboard ist.
+- **E1:** Linkvorschau nur auf Knopfdruck je Linkkarte. Keine eingebetteten Player.
+- **E2:** Phasen 9 bis 14 wie vorgeschlagen.
+- **Layout:** nah an Milanote (siehe unten). Symbole, Farben und Wörter bleiben eigene.
+
+## Layout (nah an Milanote, mit eigenen Symbolen und Wörtern)
+
+- **Werkzeugleiste links an der Fläche**, senkrecht: jede Kartenart als Symbol mit kurzem Namen
+  darunter. Klicken legt die Karte in die Mitte, Ziehen legt sie dort ab, wo man loslässt.
+  Gruppen von oben: Schreiben (Text, Aufgaben, Dokument), Ordnen (Board, Spalte, Linie),
+  Medien (Bild, Datei, Zeichnen), Sonstiges (Farbe, Tabelle, Link). Unten der Papierkorb.
+  Die Seitenleiste mit den Boards bleibt links daneben und lässt sich ausblenden (⌃⌘S).
+- **Oben links eine Pfadleiste** (Board › Unterboard), oben in der Mitte der Name des Boards.
+- **Oben rechts das Fach „Unsortiert“** mit der Zahl der Karten darin; aufklappbar.
+- **Informationsbereich rechts** (ein- und ausblendbar, ⌥⌘I) für die ausgewählte Karte:
+  Farbe, Labels, Fixieren, Farbformat, Fälligkeit.
 - **Kontextmenü** auf der freien Fläche: „Neu“ mit allen Kartenarten an der Klickstelle.
 - Jede Kartenart bekommt einen Menübefehl im Menü „Karte“ und, wo sinnvoll, ein Kürzel.
+
+## Stand nach Phase 9
+
+Umgesetzt: Werkzeugleiste, Pfadleiste, Fach „Unsortiert“, Seitenleiste als Baum, Unterboards,
+Verknüpfungen, Karten in andere Boards (Ziehen auf eine Board-Karte, „In Board legen“), Spalten,
+Anordnen, Position fixieren, ⌥-Ziehen. Noch offen aus dem Layout: Informationsbereich rechts (⌥⌘I)
+kommt mit Phase 10, wenn es Farben und Fälligkeiten gibt; der Papierkorb mit Phase 13.

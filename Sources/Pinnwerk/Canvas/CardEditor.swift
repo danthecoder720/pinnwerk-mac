@@ -57,6 +57,9 @@ final class CardEditor: NSView, NSTextViewDelegate {
         textView.frame.size.width = scroll.contentSize.width
     }
 
+    /// Neues Board: Der vorgeschlagene Name ist markiert, Tippen ersetzt ihn.
+    func selectAllText() { textView.selectAll(nil) }
+
     func focus() {
         window?.makeFirstResponder(textView)
         textView.setSelectedRange(NSRange(location: (textView.string as NSString).length, length: 0))

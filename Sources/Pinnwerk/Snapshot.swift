@@ -133,6 +133,10 @@ enum SnapshotPage: String, CaseIterable {
     case importDialog = "import-dialog"
     case importErsetzen = "import-ersetzen"
     case sicherungGespeichert = "sicherung-gespeichert"
+    case unterboard = "unterboard"
+    case unsortiertOffen = "unsortiert-offen"
+    case karteFixiert = "karte-fixiert"
+    case spalteAusgewaehlt = "spalte-ausgewaehlt"
 
     func prepare(_ model: AppModel) {
         let boards = model.boards()
@@ -193,6 +197,19 @@ enum SnapshotPage: String, CaseIterable {
             openSampleBackup(model, mode: .replace)
         case .sicherungGespeichert:
             model.showNotice("Sicherung gespeichert", reveal: URL(fileURLWithPath: "/tmp"))
+        case .unterboard:
+            // S-032: zwei Ebenen tief, Pfadleiste und aufgeklappter Baum in der Seitenleiste.
+            model.selectedBoard = boards.first { $0.name == SeedData.deepBoardName }?.uid
+        case .unsortiertOffen:
+            model.inboxOpen = true
+        case .karteFixiert:
+            canvas?.show(main)
+            if let card = main?.cards.first(where: { $0.text.hasPrefix(SeedData.lockedCardPrefix) }) { canvas?.select([card.uid]) }
+            focus(canvas)
+        case .spalteAusgewaehlt:
+            canvas?.show(main)
+            if let card = main?.cards.first(where: { $0.kind == .column }) { canvas?.select([card.uid]) }
+            focus(canvas)
         }
     }
 
@@ -206,7 +223,7 @@ enum SnapshotPage: String, CaseIterable {
         try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
         model.importPhase = .choosing
         model.importRequest = ImportRequest(opened: opened, name: "Pinnwerk-Sicherung 2026-11-29",
-                                            currentBoards: model.boards().count, startMode: mode)
+                                            currentBoards: model.topBoards().count, startMode: mode)
     }
 
     private func focus(_ canvas: BoardCanvasView?) {
@@ -226,6 +243,7 @@ enum SnapshotPage: String, CaseIterable {
         model.importRequest?.opened.discard()
         model.importRequest = nil
         model.importPhase = nil
+        model.inboxOpen = false
         if self == .boardZoom25, let canvas = model.canvas, let board = canvas.board {
             canvas.setViewport(Viewport(centerX: SeedData.mainCenter.x, centerY: SeedData.mainCenter.y, zoom: 1))
             _ = board

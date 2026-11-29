@@ -441,6 +441,107 @@ UX:
 Notiz: scripts/install.sh beendet eine laufende Pinnwerk-App sauber, baut, installiert und startet sie wieder. Die App ist lokal signiert (ad hoc) und trägt keine Quarantäne-Markierung, darum warnt Gatekeeper nicht. Daten bleiben unberührt. Der Neustart-Test im Selbsttest prüft, dass nach Beenden alles da ist.
 Status: done
 
+## M5 Ordnen (Phase 9)
+
+Grundlage: `docs/research/FUNKTIONSABGLEICH.md`. Layout nah an Milanote, eigene Symbole und Wörter.
+Neues Datenmodell (Schema 2) mit Migration: Eine Datenbank aus Version 1 geht ohne Verlust auf.
+
+### S-031 Werkzeugleiste links an der Fläche
+Als Nutzer lege ich Karten an, indem ich ein Symbol aus der Werkzeugleiste anklicke oder auf die Fläche ziehe.
+Screens: board-karten, board-leer
+Depends: S-008
+Acceptance:
+- [self] Klick legt die Karte mittig im sichtbaren Bereich an; Ziehen legt sie dort ab, wo man loslässt.
+- [snap] Jedes Werkzeug hat ein Symbol und ein kurzes Wort darunter, in Hell und Dunkel lesbar.
+- [self] Jedes Werkzeug hat einen Tooltip mit Kürzel und einen Eintrag im Menü „Karte“.
+UX:
+- Flow: Werkzeug anklicken oder ziehen → Karte erscheint ausgewählt (Text: gleich im Bearbeiten) → ⌘Z widerruft
+- Surface: senkrechte Leiste links an der Fläche (Phase 9: Text, Board, Spalte, Link, Bild; weitere Werkzeuge und der Papierkorb kommen mit ihren Phasen). Kontextmenü der freien Fläche: „Neu“ mit denselben Werkzeugen an der Klickstelle
+- Words: „Text“, „Board“, „Spalte“, „Link“, „Bild“
+- Access: VoiceOver „Werkzeug Text, Taste: Karte anlegen“
+Status: done
+
+### S-032 Unterboards
+Als Nutzer lege ich Boards in Boards an und öffne sie mit Doppelklick.
+Screens: board-karten, unterboard, sidebar
+Depends: S-001, S-031
+Acceptance:
+- [self] Eine Board-Karte zeigt Namen und die Zahl der Karten darin; Doppelklick öffnet das Unterboard.
+- [self] Die Seitenleiste zeigt Boards als Baum zum Aufklappen; die Pfadleiste oben zeigt den Weg und springt zurück.
+- [self] Löschen einer Board-Karte mit Inhalt fragt nach. ⌘Z holt sie samt Unterboard zurück, solange Pinnwerk offen ist; beim nächsten Start werden gelöschte Unterboards aufgeräumt.
+- [unit] Eine Datenbank aus Schema 1 öffnet mit Schema 2 ohne Verlust; alle alten Boards stehen oben in der Seitenleiste.
+UX:
+- Flow: Werkzeug „Board“ → Name ist markiert, tippen, ↩ → Doppelklick oder ⌘↓ öffnet → Pfadleiste oder ⌘↑ zurück
+- Words: „Neues Board“, „Öffnen“, Pfadleiste „Reiseideen › Norwegen“
+- Access: Board-Karte: „Board Norwegen, 12 Karten“
+Status: done
+
+### S-033 Verknüpfung zu einem Board
+Als Nutzer lege ich eine Verknüpfung zu einem Board an anderer Stelle ab.
+Depends: S-032
+Acceptance:
+- [self] Kontextmenü einer Board-Karte oder Seitenleiste: „Verknüpfung erstellen“ legt eine Verknüpfungskarte an.
+- [self] Löschen der Verknüpfung lässt das Board unberührt; ist das Board gelöscht, zeigt die Karte „Board gelöscht“.
+Status: done
+
+### S-034 Karten in ein anderes Board legen
+Als Nutzer ziehe ich ausgewählte Karten auf eine Board-Karte oder lege sie über „In Board legen“ in ein beliebiges Board.
+Depends: S-032
+Acceptance:
+- [self] Beim Darüberziehen hebt sich das Ziel hervor; nach dem Loslassen liegen die Karten im Ziel-Board.
+- [self] ⌘Z holt sie zurück. Bilder bleiben dieselben Dateien.
+- [self] Kontextmenü und Menü „Karte“: „In Board legen“ mit allen Boards als Baum. Ein Board kann nicht in sich selbst landen.
+UX:
+- Words: „In Board legen“, Hinweis „3 Karten in „Norwegen“ gelegt“ („Verschieben“ bleibt der Fläche vorbehalten, siehe Glossar)
+- Abweichung: Ziehen auf ein Board in der Seitenleiste geht nicht, weil Karten auf der Fläche kein Ziehen des Systems sind; „In Board legen“ ersetzt es
+Status: done
+
+### S-035 Spalten
+Als Nutzer stapele ich Karten in einer Spalte untereinander.
+Screens: board-karten, spalte-ausgewaehlt
+Depends: S-031
+Acceptance:
+- [unit] Karten in einer Spalte liegen in ihrer Reihenfolge untereinander mit festem Abstand; die Spalte wächst mit.
+- [self] Karte in die Spalte ziehen fügt sie an der Stelle ein; herausziehen legt sie frei auf die Fläche; innerhalb ziehen ordnet um.
+- [self] Spalte bewegen nimmt alle Karten mit; der Titel lässt sich bearbeiten; ⌘Z widerruft jeden Schritt.
+UX:
+- Flow: Werkzeug „Spalte“ → Titel tippen → Karten hineinziehen (Einfügelinie zeigt die Stelle)
+- Words: „Spalte“, Titel-Platzhalter „Titel“, leer „Karten hierher ziehen“
+- Regeln: Am Griff ändert sich nur die Breite. Karten in der Spalte haben keinen Griff; Textkarten wachsen mit ihrem Text. Löschen, Kopieren und Duplizieren einer Spalte nehmen ihre Karten mit.
+Status: done
+
+### S-036 Fach „Unsortiert“
+Als Nutzer lege ich Karten im Fach „Unsortiert“ ab, bis ich weiß, wohin sie gehören.
+Screens: unsortiert-offen
+Depends: S-031
+Acceptance:
+- [self] Oben rechts zeigt ein Knopf „Unsortiert“ mit Zahl; er klappt ein Fach auf. Karten lassen sich hinein- und herausziehen.
+- [self] Jedes Board hat sein eigenes Fach; der Inhalt bleibt nach Neustart.
+UX:
+- Flow: Knopf „Unsortiert 3“ oder ⇧⌘U → Karten aufs Fach ziehen (Rand in der Akzentfarbe) → herausziehen, doppelklicken oder „Auf die Fläche legen“
+- Surface: schwebendes Fach oben rechts an der Fläche (wie ein Panel: bleibt offen, während man weiterarbeitet)
+- Words: „Unsortiert“, leer „Ziehe Karten hierher, die du später einordnen willst.“, „Auf die Fläche legen“, Kontextmenü „In „Unsortiert“ legen“
+Status: done
+
+### S-037 Reihenfolge und Fixieren
+Als Nutzer lege ich Karten nach vorne oder hinten und fixiere Karten, damit sie nicht verrutschen.
+Depends: S-021
+Acceptance:
+- [self] ⌥⌘↑ nach vorne, ⌥⌘↓ nach hinten, mit ⇧ ganz nach vorne/hinten; ⌘Z widerruft.
+- [self] „Position fixieren“: Die Karte lässt sich nicht ziehen, in der Größe ändern oder mit ⌫ löschen; ein kleines Schloss zeigt das.
+Screens: karte-fixiert
+UX:
+- Words: Untermenü „Anordnen“ mit „Nach vorne holen“, „Nach hinten legen“, „Ganz nach vorne“, „Ganz nach hinten“; „Position fixieren“ / „Fixierung lösen“; VoiceOver „…, fixiert“
+- Kürzel ⌥⌘↑/↓ verarbeitet die Fläche selbst (Pfeile nie als Menükürzel). Ohne Auswahl verschieben ⌥⌘↑/↓ wie bisher die Fläche.
+Status: done
+
+### S-038 Duplizieren durch ⌥-Ziehen
+Als Nutzer halte ich ⌥ beim Ziehen und lege so eine Kopie ab.
+Depends: S-024
+Acceptance:
+- [self] ⌥-Ziehen lässt die Originale liegen und legt Kopien am Ziel ab, ausgewählt, ein Schritt für ⌘Z.
+Status: done
+
 ---
 
 ## Abdeckung des Briefs

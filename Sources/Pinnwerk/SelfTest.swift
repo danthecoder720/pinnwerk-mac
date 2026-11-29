@@ -181,6 +181,7 @@ enum SelfTest {
         await media(model, canvas)
         await editing(model, canvas)
         await backup(model, canvas)
+        await organize(model, canvas)
         menus()
         symbols()
 
@@ -378,10 +379,17 @@ enum SelfTest {
             ("Bearbeiten", "Löschen", "", []),
             ("Bearbeiten", "Alles auswählen", "a", [.command]),
             ("Karte", "Neue Textkarte", "n", [.command, .shift]),
+            ("Karte", "Neues Unterboard", "n", [.command, .option]),
+            ("Karte", "Neue Spalte", "k", [.command, .shift]),
             ("Karte", "Neuer Link …", "l", [.command, .shift]),
             ("Karte", "Bild hinzufügen …", "b", [.command, .shift]),
             ("Karte", "Bearbeiten", "", []),
             ("Karte", "Im Browser öffnen", "o", [.command]),
+            ("Karte", "Anordnen", "", []),
+            ("Karte", "Position fixieren", "", []),
+            ("Karte", "In „Unsortiert“ legen", "", []),
+            ("Darstellung", "Übergeordnetes Board", "", []),
+            ("Darstellung", "Fach „Unsortiert“", "u", [.command, .shift]),
             ("Darstellung", "Vergrößern", "+", [.command]),
             ("Darstellung", "Verkleinern", "-", [.command]),
             ("Darstellung", "Originalgröße", "0", [.command]),
@@ -404,10 +412,225 @@ enum SelfTest {
     /// Jedes SF Symbol, das die App zeigt, gibt es auf diesem macOS (sonst bliebe die Stelle leer).
     /// Die Liste entsteht aus dem Quellcode: grep nach systemImage/systemName.
     private static func symbols() {
-        let names = ["exclamationmark.triangle.fill", "info.circle", "link", "link.badge.plus", "note.text.badge.plus",
-                     "photo", "photo.badge.exclamationmark", "photo.badge.plus", "plus", "sidebar.left", "square.on.square"]
+        let names = ["exclamationmark.triangle.fill", "info.circle", "link", "photo", "photo.badge.exclamationmark", "plus",
+                     "sidebar.left", "square.on.square", "text.alignleft", "rectangle.split.1x2", "arrow.up.forward.square",
+                     "questionmark.square.dashed", "lock.fill", "tray", "tray.fill", "chevron.right", "xmark"]
+            + BoardCanvasView.Tool.allCases.map(\.symbol)
         let missing = names.filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
         check("alle SF Symbols vorhanden", missing.isEmpty, missing.joined(separator: ", "))
+    }
+
+    // MARK: Ordnen (S-031 bis S-038)
+
+    private static func organize(_ model: AppModel, _ canvas: BoardCanvasView) async {
+        let context = model.container.mainContext
+        let home = model.addBoard(rename: false)
+        model.rename(home.uid, to: "Ordnen-Test")
+        model.selectedBoard = home.uid
+        guard await waitFor({ canvas.board?.uid == home.uid }), let undo = canvas.undoManager else {
+            return check("Ordnen-Test: Fläche bereit", false)
+        }
+        canvas.window?.makeFirstResponder(canvas)
+        canvas.setViewport(Viewport(centerX: 300, centerY: 200, zoom: 1))
+        undo.removeAllActions()
+        canvas.confirm = { _, _ in true }
+        func type(_ text: String) {
+            guard let view = canvas.window?.firstResponder as? NSTextView else { return }
+            view.insertText(text, replacementRange: view.selectedRange())
+        }
+        func text(_ t: String, _ x: Double, _ y: Double, w: Double = 160, h: Double = 60) -> Card {
+            let card = Card(kind: .text, x: x, y: y, width: w, height: h)
+            card.text = t
+            card.zIndex = CardGeometry.frontZ(canvas.items)
+            context.insert(card)
+            card.board = home
+            canvas.reloadCards()
+            return card
+        }
+        func center(_ card: Card) -> CGPoint { CGPoint(x: card.x + card.width / 2, y: card.y + card.height / 2) }
+
+        // S-031 Werkzeugleiste: Klick legt in die Mitte, Ablegen dort, wo losgelassen wird.
+        let before = canvas.cardCount
+        canvas.use(.text)
+        type("Aus der Werkzeugleiste")
+        let fromTool = canvas.editingID.flatMap { canvas.card($0) }
+        canvas.endEditing()
+        check("S-031 Klick auf „Text“ legt eine Textkarte in die Mitte, gleich zum Tippen",
+              canvas.cardCount == before + 1 && fromTool.map { abs(center($0).x - 300) < 120 && abs(center($0).y - 200) < 80 } == true)
+        check("S-031 Ablegen aus der Werkzeugleiste legt die Karte an die Ablagestelle",
+              canvas.handleInternalDrop(BoardCanvasView.Tool.column.dragString, at: CGPoint(x: 900, y: 600))
+              && canvas.cards.values.contains { $0.kind == .column && abs(center($0).x - 900) < 2 })
+        canvas.endEditing()
+        for card in canvas.cards.values { context.delete(card) }
+        canvas.reloadCards()
+
+        // S-032 Unterboards
+        canvas.use(.board)
+        type("Norwegen")
+        canvas.endEditing()
+        let boardCard = canvas.cards.values.first { $0.kind == .board }
+        let child = boardCard.flatMap { canvas.target(of: $0) }
+        check("S-032 Werkzeug „Board“ legt ein Unterboard mit Namen an",
+              child?.name == "Norwegen" && child?.isNested == true && model.children(of: home).map(\.uid) == [child?.uid].compactMap { $0 })
+        check("S-032 Unterboards stehen nicht oben in der Seitenleiste", !model.topBoards().contains { $0.uid == child?.uid })
+        guard let boardCard, let child else { return }
+        click(canvas, at: canvas.viewPoint(ofCanvas: center(boardCard)), clicks: 2)
+        let opened = await waitFor { canvas.board?.uid == child.uid }
+        check("S-032 Doppelklick öffnet das Unterboard", opened && model.selectedBoard == child.uid)
+        check("S-032 Pfadleiste zeigt den Weg", model.path(to: child).map(\.name) == ["Ordnen-Test", "Norwegen"]
+              && MenuState.shared.canGoUp && model.expandedBoards.contains(home.uid))
+        canvas.createTextCard(at: CGPoint(x: 0, y: 0))
+        type("Fjorde")
+        canvas.endEditing()
+        key(canvas, code: 126, flags: [.command, .numericPad, .function])
+        let back = await waitFor { canvas.board?.uid == home.uid }
+        check("S-032 ⌘↑ geht zum Board darüber", back)
+        check("S-032 Board-Karte zeigt Namen und Zahl der Karten",
+              canvas.accessibilityLabelText(of: boardCard) == "Board Norwegen, 1 Karte")
+        var asked = false
+        canvas.confirm = { _, _ in asked = true; return false }
+        canvas.select([boardCard.uid])
+        key(canvas, code: 51)
+        check("S-032 Löschen einer Board-Karte mit Inhalt fragt nach; „Abbrechen“ lässt sie liegen",
+              asked && canvas.card(boardCard.uid) != nil)
+        canvas.confirm = { _, _ in true }
+        key(canvas, code: 51)
+        check("S-032 nach „Löschen“ ist das Unterboard weg", canvas.card(boardCard.uid) == nil && model.children(of: home).isEmpty)
+        undo.undo()
+        check("S-032 ⌘Z holt die Board-Karte samt Unterboard zurück",
+              canvas.card(boardCard.uid) != nil && model.children(of: home).map(\.uid) == [child.uid]
+              && child.cards.contains { $0.text == "Fjorde" })
+
+        // S-033 Verknüpfung
+        let shortcut = canvas.createShortcut(to: child.uid, near: boardCard.uid)
+        check("S-033 „Verknüpfung erstellen“ legt eine Verknüpfungskarte an",
+              shortcut.map { $0.kind == .shortcut && canvas.accessibilityLabelText(of: $0) == "Verknüpfung zu Norwegen" } == true)
+        if let shortcut {
+            canvas.select([shortcut.uid])
+            key(canvas, code: 51)
+            check("S-033 Löschen der Verknüpfung lässt das Board unberührt", canvas.card(boardCard.uid) != nil && model.board(child.uid) != nil)
+            undo.undo()
+            canvas.select([boardCard.uid])
+            _ = await canvas.duplicateSelection()
+            let copy = canvas.selection.first.flatMap { canvas.card($0) }
+            check("S-033 Duplizieren einer Board-Karte ergibt eine Verknüpfung", copy?.kind == .shortcut && copy?.refBoard == child.uid)
+            undo.undo()
+            canvas.select([boardCard.uid])
+            key(canvas, code: 51)
+            check("S-033 ist das Board gelöscht, zeigt die Verknüpfung „Board gelöscht“",
+                  canvas.accessibilityLabelText(of: shortcut) == "Verknüpfung, Board gelöscht")
+            undo.undo()
+        }
+
+        // S-034 Karten auf eine Board-Karte ziehen
+        let mover = text("Ins Unterboard", 600, 100)
+        canvas.select([mover.uid])
+        drag(canvas, canvasFrom: center(mover), to: center(boardCard))
+        check("S-034 Ziehen auf eine Board-Karte verschiebt die Karte dorthin",
+              mover.board?.uid == child.uid && canvas.card(mover.uid) == nil)
+        undo.undo()
+        check("S-034 ⌘Z holt sie zurück", mover.board?.uid == home.uid && canvas.card(mover.uid) != nil)
+        canvas.select([mover.uid])
+        canvas.moveSelection(to: child.uid)
+        check("S-034 „In Board legen“ legt sie ebenso dorthin", mover.board?.uid == child.uid)
+        undo.undo()
+
+        // S-035 Spalten
+        guard let column = canvas.createColumn(at: CGPoint(x: 300, y: 500)) else { return check("S-035 Spalte anlegen", false) }
+        type("Ideen")
+        canvas.endEditing()
+        let first = text("Erste", 700, 400, h: 60), second = text("Zweite", 700, 520, h: 80)
+        canvas.select([first.uid])
+        drag(canvas, canvasFrom: center(first), to: CGPoint(x: column.x + 100, y: column.y + 60))
+        canvas.select([second.uid])
+        drag(canvas, canvasFrom: center(second), to: CGPoint(x: column.x + 100, y: first.y + first.height + 5))
+        check("S-035 Karten in der Spalte liegen in ihrer Reihenfolge untereinander, so breit wie die Spalte",
+              first.columnUID == column.uid && second.columnUID == column.uid && first.order == 0 && second.order == 1
+              && first.x == column.x + ColumnLayout.padding && first.width == ColumnLayout.memberWidth(columnWidth: column.width)
+              && second.y == first.y + first.height + ColumnLayout.gap,
+              "Erste \(first.order) \(first.x) Zweite \(second.order) \(second.y)")
+        check("S-035 die Spalte wächst mit", abs(column.height - (second.y + second.height + ColumnLayout.padding - column.y)) < 0.5)
+        canvas.select([second.uid])
+        drag(canvas, canvasFrom: center(second), to: CGPoint(x: column.x + 100, y: first.y + 5))
+        check("S-035 innerhalb der Spalte ziehen ordnet um", second.order == 0 && first.order == 1)
+        let oldX = first.x
+        canvas.select([column.uid])
+        drag(canvas, canvasFrom: CGPoint(x: column.x + 30, y: column.y + 15), to: CGPoint(x: column.x + 130, y: column.y + 15))
+        check("S-035 Spalte bewegen nimmt ihre Karten mit", abs(first.x - oldX - 100) < 0.5 && first.columnUID == column.uid)
+        let columnHeight = column.height
+        canvas.select([first.uid])
+        drag(canvas, canvasFrom: center(first), to: CGPoint(x: column.x + column.width + 300, y: column.y))
+        check("S-035 herausziehen legt die Karte frei auf die Fläche", first.columnUID == nil && column.height < columnHeight)
+        undo.undo()
+        check("S-035 ⌘Z legt sie zurück in die Spalte", first.columnUID == column.uid && abs(column.height - columnHeight) < 0.5)
+
+        // S-036 Fach „Unsortiert“
+        model.inboxOpen = true
+        _ = await waitFor { model.inboxFrame.width > 0 }
+        let loose = text("Später einordnen", 500, 250)
+        canvas.select([loose.uid])
+        if let window = canvas.window, let content = window.contentView {
+            let g = CGPoint(x: model.inboxFrame.midX, y: model.inboxFrame.midY)
+            let target = canvas.convert(CGPoint(x: g.x, y: content.bounds.height - g.y), from: nil)
+            let start = canvas.viewPoint(ofCanvas: center(loose))
+            drag(canvas, from: start, by: CGSize(width: target.x - start.x, height: target.y - start.y))
+        }
+        check("S-036 Karte aufs Fach ziehen legt sie in „Unsortiert“",
+              loose.inInbox && canvas.card(loose.uid) == nil && canvas.inboxCards.map(\.uid) == [loose.uid],
+              "Fach \(model.inboxFrame)")
+        model.saveNow()
+        let stored = CardHistory.card(loose.uid, in: context)
+        check("S-036 der Inhalt bleibt gespeichert", stored?.inInbox == true && !context.hasChanges)
+        check("S-036 jedes Board hat sein eigenes Fach", child.cards.allSatisfy { !$0.inInbox })
+        canvas.takeFromInbox(loose.uid, at: CGPoint(x: 400, y: 300))
+        check("S-036 herausnehmen legt sie auf die Fläche", !loose.inInbox && canvas.card(loose.uid) != nil
+              && abs(center(loose).x - 400) < 0.5)
+        model.inboxOpen = false
+
+        // S-037 Reihenfolge und Fixieren
+        let low = text("Unten", 1000, 100), high = text("Oben", 1040, 120)
+        canvas.select([low.uid])
+        key(canvas, code: 126, flags: [.command, .option, .numericPad, .function])
+        check("S-037 ⌥⌘↑ holt nach vorne", low.zIndex > high.zIndex)
+        key(canvas, code: 125, flags: [.command, .option, .shift, .numericPad, .function])
+        check("S-037 ⌥⌘⇧↓ legt ganz nach hinten", low.zIndex < (canvas.cards.values.filter { $0.uid != low.uid }.map(\.zIndex).min() ?? 0))
+        undo.undo()
+        canvas.select([high.uid])
+        canvas.toggleLock()
+        let lockedRect = CGRect(x: high.x, y: high.y, width: high.width, height: high.height)
+        drag(canvas, canvasFrom: CGPoint(x: high.x + 20, y: high.y + 20), to: CGPoint(x: high.x + 220, y: high.y + 220))
+        key(canvas, code: 124)
+        canvas.select([high.uid])
+        key(canvas, code: 51)
+        check("S-037 eine fixierte Karte lässt sich nicht ziehen, verschieben oder löschen",
+              high.locked && canvas.card(high.uid) != nil
+              && CGRect(x: high.x, y: high.y, width: high.width, height: high.height) == lockedRect
+              && canvas.accessibilityLabelText(of: high) == "Textkarte: Oben, fixiert")
+        canvas.toggleLock()
+        check("S-037 „Fixierung lösen“", !high.locked)
+
+        // S-038 ⌥-Ziehen
+        let original = text("Original", 1300, 100)
+        let originalRect = CGRect(x: original.x, y: original.y, width: original.width, height: original.height)
+        let count = canvas.cardCount
+        canvas.select([original.uid])
+        drag(canvas, canvasFrom: center(original), to: CGPoint(x: center(original).x + 200, y: center(original).y + 50), flags: .option)
+        let copied = await waitFor { canvas.cardCount == count + 1 }
+        let copy = canvas.cards.values.first { $0.text == "Original" && $0.uid != original.uid }
+        check("S-038 ⌥-Ziehen lässt das Original liegen und legt eine Kopie ab",
+              copied && CGRect(x: original.x, y: original.y, width: original.width, height: original.height) == originalRect
+              && copy.map { abs($0.x - original.x - 200) < 0.5 && canvas.selection == [$0.uid] } == true)
+        undo.undo()
+        check("S-038 ein Schritt für ⌘Z", canvas.cardCount == count)
+
+        // Aufräumen beim Start: gelöschte Unterboards verschwinden samt Inhalt.
+        canvas.select([boardCard.uid])
+        key(canvas, code: 51)
+        undo.removeAllActions()
+        model.saveNow()
+        model.removeOrphanBoards()
+        check("S-032 beim Start werden gelöschte Unterboards aufgeräumt", model.board(child.uid) == nil)
+        canvas.confirm = { _, _ in false }
     }
 
     // MARK: Sicherung (S-027, S-028)
@@ -734,16 +957,22 @@ enum SelfTest {
         if let e = mouse(.leftMouseUp, view, p, clicks: clicks, flags: flags) { view.mouseUp(with: e) }
     }
 
-    private static func drag(_ view: NSView, from p: CGPoint, by d: CGSize) {
+    private static func drag(_ view: NSView, from p: CGPoint, by d: CGSize, flags: NSEvent.ModifierFlags = []) {
         let end = CGPoint(x: p.x + d.width, y: p.y + d.height)
-        if let e = mouse(.leftMouseDown, view, p) { view.mouseDown(with: e) }
+        if let e = mouse(.leftMouseDown, view, p, flags: flags) { view.mouseDown(with: e) }
         for i in 1...5 {
             let t = CGFloat(i) / 5
-            if let e = mouse(.leftMouseDragged, view, CGPoint(x: p.x + d.width * t, y: p.y + d.height * t)) {
+            if let e = mouse(.leftMouseDragged, view, CGPoint(x: p.x + d.width * t, y: p.y + d.height * t), flags: flags) {
                 view.mouseDragged(with: e)
             }
         }
-        if let e = mouse(.leftMouseUp, view, end) { view.mouseUp(with: e) }
+        if let e = mouse(.leftMouseUp, view, end, flags: flags) { view.mouseUp(with: e) }
+    }
+
+    /// Zieht von einem Flächenpunkt zu einem anderen.
+    private static func drag(_ canvas: BoardCanvasView, canvasFrom a: CGPoint, to b: CGPoint, flags: NSEvent.ModifierFlags = []) {
+        let pa = canvas.viewPoint(ofCanvas: a), pb = canvas.viewPoint(ofCanvas: b)
+        drag(canvas, from: pa, by: CGSize(width: pb.x - pa.x, height: pb.y - pa.y), flags: flags)
     }
 
     private static func key(_ view: NSView, code: UInt16, flags: NSEvent.ModifierFlags = []) {

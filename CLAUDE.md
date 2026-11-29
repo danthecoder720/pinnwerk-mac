@@ -8,11 +8,13 @@ SwiftData database and no server.
 - Pinnwerk ist ein eigenständiges Produkt aus Daniels Anforderungen (`docs/BRIEF.md`, `docs/STORIES.md`, `docs/UX.md`).
 - Keine fremde App als Vorlage oder Quelle, auch nicht Milanote: keine Analyse, keine Screenshots, kein Dekompilieren, kein `bama:clone`, keine übernommenen Namen, Texte, Icons, Grafiken oder Layouts.
   Entscheidung vom 2026-11-29: Funktionen, die Milanote auch hat, dürfen vorkommen, sein Design nicht. Neue Funktionen außerhalb der Stories vorher mit Daniel absprechen.
+  Neue Entscheidung vom 2026-11-29 (nach Phase 8): Daniel hat verlangt, die Funktionen auf milanote.com und help.milanote.com zu recherchieren (Ergebnis: docs/research/FUNKTIONSABGLEICH.md) und das **Layout nah an Milanote** zu halten: Werkzeugleiste links an der Fläche, aus der man Kartenarten auf die Fläche zieht, Pfadleiste oben links, Board-Titel oben in der Mitte, Fach „Unsortiert“ oben rechts. Weiterhin gilt: keine kopierten Icons, Grafiken, Texte oder Namen; Symbole, Farben und Wörter gestaltet Pinnwerk selbst.
 - Mit Daniel Deutsch sprechen, Fachbegriffe kurz erklären. Die App ist auf Deutsch, Begriffe nach `docs/GLOSSARY.md`.
 - Fragen, bevor etwas installiert, eine fremde Bibliothek eingebaut, fremde Dateien gelöscht oder etwas hochgeladen oder veröffentlicht wird.
 - Offen sagen, was ungetestet ist.
-- Die App macht keine Netzwerkzugriffe (auch keine Linkvorschau) ohne Daniels ausdrückliche Zustimmung.
-- Kein Datenverlust: Das Schema ist versioniert (`Sources/PinnwerkKit/Schema.swift`). Ein veröffentlichtes `SchemaVn` wird nie geändert. Jede Änderung bekommt ein neues Schema und eine Migrationsstufe samt Test.
+- Die App macht keine Netzwerkzugriffe ohne Daniels ausdrückliche Zustimmung. Zugestimmt (2026-11-29): Linkvorschau **nur auf Knopfdruck je Linkkarte** („Vorschau laden“), dann genau diese eine Adresse. Keine eingebetteten Player, kein Abruf beim Öffnen eines Boards.
+- Kein Datenverlust: Das Schema ist versioniert (`Sources/PinnwerkKit/Schema.swift`). Ein veröffentlichtes `SchemaVn` wird nie geändert. Jede Änderung bekommt ein neues Schema und eine Migrationsstufe samt Test. Aktuell: Schema 2 (Phase 9), Test `migratesV1Store` in `Tests/PinnwerkKitTests/OrganizeTests.swift`. Neue Felder auch in `CardSnapshot` (mit `decodeIfPresent`) und in der Sicherung nachziehen.
+- Unterboards: Das übergeordnete Board ergibt sich aus der Board-Karte, die darauf zeigt (`BoardTree`), nicht aus einem eigenen Feld. Schritte über mehrere Karten (Spalten, In Board legen, Unsortiert) mit `trackAll()` / `registerDiff()` eintragen.
 - Tests nur mit eigener Testdatenbank (Arbeitsspeicher oder `/tmp`), nie mit `~/Library/Application Support/Pinnwerk/`.
 - Nur für diesen Mac: kein App Store, kein Developer Program, keine Notarisierung. Signatur ad hoc („Sign to Run Locally“), Installation nach `~/Applications`.
 - Bundle-ID `com.danielhengst.pinnwerk`. Git-Autor nur lokal: „Daniel Hengst“ <daniel@localhost>.
@@ -21,7 +23,7 @@ SwiftData database and no server.
 ### Ablauf je Phase
 Eine Phase nach der anderen, danach anhalten, Ergebnis zeigen und auf Daniels OK warten.
 In jeder Code-Phase: `bama:swift-swiftui` nutzen, mit `bama:build-and-verify` prüfen, Bildschirmfotos in Hell und Dunkel zeigen, erklären, wie Daniel testet, **erst nach Daniels OK lokal committen** und `docs/STORIES.md` (Status) aktualisieren.
-Phasen: 0 Werkzeuge · 1 Brief · 2 Stories · 3 UX · 4 Gerüst · 5 Fläche, Textkarten, Speichern, 500-Karten-Test · 6 Bild- und Linkkarten · 7 Auswahl, Widerrufen, Menüs, Kürzel · 8 Gesamttest und Icon.
+Phasen: 0 Werkzeuge · 1 Brief · 2 Stories · 3 UX · 4 Gerüst · 5 Fläche, Textkarten, Speichern, 500-Karten-Test · 6 Bild- und Linkkarten · 7 Auswahl, Widerrufen, Menüs, Kürzel · 8 Gesamttest und Icon · 9 Ordnen · 10 Planen · 11 Schreiben · 12 Medien · 13 Finden · 14 Zeigen.
 
 ## Layout
 

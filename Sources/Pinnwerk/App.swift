@@ -30,7 +30,8 @@ struct PinnwerkApp: App {
         .defaultSize(width: 1100, height: 720)
         .windowToolbarStyle(.unified)
         .commands { PinnwerkCommands(model: model, hasBoard: menu.hasBoard, selectedLink: menu.selectedLink,
-                                            hasSelection: menu.hasSelection) }
+                                            hasSelection: menu.hasSelection, selectionLocked: menu.selectionLocked,
+                                            canGoUp: menu.canGoUp) }
     }
 }
 
@@ -77,7 +78,25 @@ enum Store {
         return url.deletingLastPathComponent().appending(path: "Images", directoryHint: .isDirectory)
     }
 
+    /// Einmalig vor der Umstellung auf Schema 2 (Phase 9): Kopie der alten Datenbank in
+    /// „Sicherungen/Datenbank vor Schema 2“. Die Umstellung geht nur vorwärts.
+    static func copyBeforeSchema2() {
+        guard !isOverridden else { return }
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: url.path) else { return }
+        let dir = url.deletingLastPathComponent().appending(path: "Sicherungen/Datenbank vor Schema 2", directoryHint: .isDirectory)
+        guard !fm.fileExists(atPath: dir.path) else { return }
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        for suffix in ["", "-wal", "-shm"] {
+            let source = URL(fileURLWithPath: url.path + suffix)
+            if fm.fileExists(atPath: source.path) {
+                try? fm.copyItem(at: source, to: dir.appending(path: source.lastPathComponent))
+            }
+        }
+    }
+
     static func makeContainer() -> ModelContainer {
+        copyBeforeSchema2()
         do {
             return try PinnwerkStore.container(at: url)
         } catch {

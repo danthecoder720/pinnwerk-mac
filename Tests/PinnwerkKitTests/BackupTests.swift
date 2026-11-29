@@ -78,7 +78,7 @@ func backupContents() throws {
     defer { opened.discard() }
     let json = try String(contentsOf: opened.folder.appending(path: "boards.json"), encoding: .utf8)
     #expect(json.contains("\"format\" : \"pinnwerk-backup\""))
-    #expect(json.contains("\"version\" : 1"))
+    #expect(json.contains("\"version\" : \(Backup.formatVersion)"))
     #expect(opened.manifest.boards.count == 2 && opened.manifest.cardCount == 4)
     #expect(opened.availableImages == [sample.photo])
     let copied = try Data(contentsOf: opened.folder.appending(path: "Images/\(sample.photo)"))
@@ -203,10 +203,10 @@ func newerVersion() throws {
     let dir = try tempDir()
     let folder = dir.appending(path: "inhalt", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try Data(#"{"format":"pinnwerk-backup","version":2,"boards":[]}"#.utf8).write(to: folder.appending(path: "boards.json"))
+    try Data(#"{"format":"pinnwerk-backup","version":99,"boards":[]}"#.utf8).write(to: folder.appending(path: "boards.json"))
     let file = dir.appending(path: "neu.pinnwerk-backup")
     try Backup.archive(folder, to: file)
-    #expect(throws: Backup.BackupError.newerVersion(2)) { try Backup.open(file) }
+    #expect(throws: Backup.BackupError.newerVersion(99)) { try Backup.open(file) }
 }
 
 @MainActor

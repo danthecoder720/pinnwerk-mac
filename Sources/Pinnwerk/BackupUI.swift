@@ -137,7 +137,7 @@ extension AppModel {
         switch result {
         case .success(let opened):
             let request = ImportRequest(opened: opened, name: url.deletingPathExtension().lastPathComponent,
-                                        currentBoards: boards().count)
+                                        currentBoards: topBoards().count)
             importPhase = .choosing
             importRequest = request
             return request
@@ -214,14 +214,14 @@ extension AppModel {
         } catch {
             Backup.removeCopies(mapping, from: images)
             finishImportSheet(opened)
-            selectedBoard = boards().first?.uid
+            selectedBoard = topBoards().first?.uid
             showNotice("Die Sicherung konnte nicht eingelesen werden. Es wurde nichts verändert.")
             return false
         }
         // Schritte zum Widerrufen beziehen sich auf Karten, die es so nicht mehr gibt.
         canvas?.undoManager?.removeAllActions()
         finishImportSheet(opened)
-        selectedBoard = result.boardIDs.first ?? boards().first?.uid
+        selectedBoard = result.boardIDs.first ?? topBoards().first?.uid
         let count = result.boards == 1 ? "1 Board importiert" : "\(result.boards) Boards importiert"
         if let safety {
             showNotice("\(count). Der vorherige Stand ist gesichert.", reveal: safety)

@@ -237,6 +237,8 @@ extension BoardCanvasView: NSMenuItemValidation {
         let pasteboard = sender.draggingPasteboard
         guard canInsert(from: pasteboard) else { return false }
         window?.makeFirstResponder(self)
+        // Aus der Werkzeugleiste oder dem Fach „Unsortiert“ (S-031, S-036).
+        if let text = pasteboard.string(forType: .string), handleInternalDrop(text, at: p) { return true }
         Task { _ = await insertContents(of: pasteboard, at: p, paste: false) }
         return true
     }

@@ -136,3 +136,27 @@ Hinweis: Im deutschen macOS heißt ⌘V „Einsetzen“. Deshalb gibt es kein Me
   Sheet erst nach erfolgreicher Prüfung aufgeht.
 - **Bilder, die in einer Sicherung fehlen**, nennt das Sheet in einer eigenen Zeile.
 - **Nach dem Import ist nichts mehr zu widerrufen.** Bei „Ersetzen“ schützt die automatische Sicherung.
+
+## 9. Layout und Ordnen (Stand nach Phase 9)
+
+Layout nah an gewohnten Board-Apps, mit eigenen Symbolen und Wörtern (Entscheidung vom 29.11.2026):
+
+- **Werkzeugleiste links an der Fläche:** Text · Board, Spalte · Link, Bild. Klicken legt die Karte
+  in die Mitte, Ziehen dorthin, wo man loslässt. Die drei Knöpfe zum Anlegen in der Symbolleiste
+  sind dafür weggefallen; die Befehle stehen weiter im Menü „Karte“.
+- **Pfadleiste oben links**, nur in Unterboards. ⌘↑ geht eine Ebene höher, ⌘↓ öffnet das
+  ausgewählte Board. Der Name des Boards steht weiter als Fenstertitel.
+- **Fach „Unsortiert“** schwebt oben rechts; Knopf in der Symbolleiste („Unsortiert 3“) und ⇧⌘U.
+- **Seitenleiste als Baum:** Unterboards klappen unter ihrem Board auf; das gezeigte Board ist immer
+  sichtbar. Unterboards lassen sich dort umbenennen, gelöscht werden sie über ihre Karte.
+- **Kontextmenü der freien Fläche:** „Neu“ mit allen Werkzeugen an der Klickstelle.
+- **Kontextmenü einer Karte:** dazu „Anordnen“, „Position fixieren“, „In „Unsortiert“ legen“, „In Board legen“.
+
+Abweichungen und Regeln:
+
+- **Kopien einer Board-Karte werden Verknüpfungen.** Ein Unterboard gehört genau einer Board-Karte.
+- **Gelöschte Unterboards** bleiben bis zum Beenden für ⌘Z erhalten und werden beim nächsten
+  Start samt Inhalt entfernt. Darum fragt Pinnwerk vor dem Löschen einer Board-Karte mit Inhalt.
+- **Karten aufs Board in der Seitenleiste ziehen geht nicht**; stattdessen „In Board legen“.
+- **⌥⌘↑/↓** ordnen die Auswahl nach vorne/hinten; ohne Auswahl verschieben sie wie bisher die Fläche.
+- **Kein Papierkorb in der Werkzeugleiste**; er kommt mit Phase 13.
