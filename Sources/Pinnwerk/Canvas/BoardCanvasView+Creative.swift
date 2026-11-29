@@ -314,6 +314,7 @@ extension BoardCanvasView {
         case .board, .shortcut: target(of: card)?.name ?? "Board"
         case .arrow: "Pfeil"
         case .stroke: "Strich"
+        case .audio: card.text.isEmpty ? "Audio" : card.text
         }
         let first = raw.split(separator: "\n").first.map(String.init) ?? ""
         let trimmed = first.trimmingCharacters(in: .whitespaces)

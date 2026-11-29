@@ -136,7 +136,7 @@ func strokesSurviveCopies() throws {
     let json = try JSONEncoder().encode(CardSnapshot(stroke))
     #expect(try JSONDecoder().decode(CardSnapshot.self, from: json) == CardSnapshot(stroke))
     let manifest = try JSONDecoder().decode(Backup.Manifest.self, from: JSONEncoder().encode(Backup.manifest(from: context)))
-    #expect(manifest.version == 4)
+    #expect(manifest.version == Backup.formatVersion)
     let result = try Backup.apply(manifest, imageMapping: [:], mode: .add, in: context)
     let restored = try #require(CardHistory.board(result.boardIDs[0], in: context)?.cards.first)
     #expect(restored.kind == .stroke && restored.pen == "highlighter" && restored.ink == ink && restored.color == "sand")

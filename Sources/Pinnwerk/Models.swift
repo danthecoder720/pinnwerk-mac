@@ -68,6 +68,9 @@ final class AppModel {
 
     /// Der Bilder-Ordner neben der Datenbank (S-015).
     @ObservationIgnored let images = ImageStore(directory: Store.imagesURL)
+    @ObservationIgnored let audio = AudioStore(directory: Store.audioURL)
+    /// Spielt Audiokarten und steuert Spotify (S-048, S-049).
+    @ObservationIgnored let player = MediaPlayer()
 
     @ObservationIgnored weak var canvas: BoardCanvasView?
     @ObservationIgnored private lazy var saver = Debouncer(delay: .milliseconds(500)) { [weak self] in self?.saveNow() }
@@ -79,6 +82,14 @@ final class AppModel {
     init(container: ModelContainer) {
         self.container = container
         Self.current = self
+        player.onNotice = { [weak self] text in self?.showNotice(text) }
+        player.onSpotifyInfo = { [weak self] id, artist, duration in
+            guard let self, let card = CardHistory.card(id, in: self.container.mainContext) else { return }
+            guard card.artist != artist || abs(card.duration - duration) > 0.5 else { return }
+            card.artist = artist
+            card.duration = duration
+            self.scheduleSave()
+        }
         NotificationCenter.default.addObserver(forName: NSApplication.willResignActiveNotification,
                                                object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.flushSave() }
@@ -314,14 +325,15 @@ extension AppModel {
         linkSheet = nil
     }
 
-    /// Bilder, auf die keine Karte mehr zeigt (gelöschte Karten und Boards), kommen beim
+    /// Bilder und Audiodateien, auf die keine Karte mehr zeigt (gelöschte Karten und Boards), kommen beim
     /// Start in den Papierkorb des Macs. Von dort lassen sie sich zurückholen.
     /// Läuft nur, wenn die Datenbank sicher gelesen wurde.
     func moveUnusedImagesToTrash() {
         removeOrphanBoards()
         guard let cards = try? container.mainContext.fetch(FetchDescriptor<Card>()) else { return }
         let referenced = Set(cards.map(\.imageFile).filter { !$0.isEmpty })
-        for url in images.orphans(referenced: referenced) {
+        let referencedAudio = Set(cards.map(\.mediaFile).filter { !$0.isEmpty })
+        for url in images.orphans(referenced: referenced) + audio.orphans(referenced: referencedAudio) {
             // Testläufe in /tmp räumen direkt weg, damit der Papierkorb nicht mit Testbildern volläuft.
             if Store.isOverridden {
                 try? FileManager.default.removeItem(at: url)

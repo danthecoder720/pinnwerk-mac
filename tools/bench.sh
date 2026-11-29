@@ -5,5 +5,5 @@ set -u
 app=~/Applications/Pinnwerk.app/Contents/MacOS/Pinnwerk
 rm -rf ~/Library/Saved\ Application\ State/com.danielhengst.pinnwerk.savedState
 store=/tmp/Pinnwerk-bench.store
-rm -f $store $store-shm $store-wal; rm -rf $store-Images $store-Sicherungen
+rm -f $store $store-shm $store-wal; rm -rf $store-Images $store-Audio $store-Sicherungen
 APP_STORE=$store APP_SNAPSHOT=/tmp/Pinnwerk-shots $app --bench

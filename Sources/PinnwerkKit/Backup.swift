@@ -7,7 +7,8 @@ import System
 ///
 /// Die Datei ist ein Apple Archive (Teil von macOS, LZFSE-komprimiert) mit
 ///   boards.json   Formatkennung, Formatversion und alle Boards mit ihren Karten
-///   Images/       die Originale aller Bilder, auf die eine Karte zeigt
+///   Images/       die Originale aller Bilder, auf die eine Karte zeigt (auch Linkvorschauen, Cover)
+///   Audio/        ab Version 5: die Audiodateien der Audiokarten
 ///
 /// Lesen ist streng: Was nicht genau so aussieht, wird abgelehnt, bevor sich irgendetwas
 /// an den Daten ändert. Beim Einlesen bekommen Bilder immer neue eigene Dateien.
@@ -15,9 +16,10 @@ public enum Backup {
     public static let fileExtension = "pinnwerk-backup"
     public static let formatName = "pinnwerk-backup"
     /// Steigt, wenn sich der Aufbau von boards.json ändert. Ältere Versionen bleiben lesbar.
-    public static let formatVersion = 4
+    public static let formatVersion = 5
     static let manifestName = "boards.json"
     static let imagesFolder = "Images"
+    static let audioFolder = "Audio"
 
     // MARK: Inhalt
 
@@ -78,7 +80,10 @@ public enum Backup {
 
         public var cardCount: Int { boards.reduce(0) { $0 + $1.cards.count } }
         public var imageFiles: Set<String> {
-            Set(boards.flatMap(\.cards).filter { $0.kind == .image && !$0.imageFile.isEmpty }.map(\.imageFile))
+            Set(boards.flatMap(\.cards).filter { !$0.imageFile.isEmpty }.map(\.imageFile))
+        }
+        public var audioFiles: Set<String> {
+            Set(boards.flatMap(\.cards).filter { $0.kind == .audio && !$0.mediaFile.isEmpty }.map(\.mediaFile))
         }
     }
 
@@ -105,7 +110,7 @@ public enum Backup {
     /// Schreibt die Sicherung nach `destination`. Erst in eine Datei daneben, dann umbenannt,
     /// damit eine halb geschriebene Sicherung nie eine alte überschreibt. Bilder, deren Datei
     /// fehlt, fehlen auch in der Sicherung; die Karte zeigt dann nach dem Einlesen „Bild fehlt“.
-    public static func write(_ manifest: Manifest, images: ImageStore, to destination: URL) throws {
+    public static func write(_ manifest: Manifest, images: ImageStore, audio: AudioStore? = nil, to destination: URL) throws {
         let fm = FileManager.default
         let staging = fm.temporaryDirectory.appending(path: "Pinnwerk-Sicherung-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? fm.removeItem(at: staging) }
@@ -123,6 +128,16 @@ public enum Backup {
                 let target = imagesDir.appending(path: name)
                 if (try? fm.linkItem(at: images.fileURL(name), to: target)) == nil {
                     try fm.copyItem(at: images.fileURL(name), to: target)
+                }
+            }
+            if let audio, !manifest.audioFiles.isEmpty {
+                let audioDir = staging.appending(path: audioFolder, directoryHint: .isDirectory)
+                try fm.createDirectory(at: audioDir, withIntermediateDirectories: true)
+                for name in manifest.audioFiles where ImageStore.isOwnFileName(name) && audio.exists(name) {
+                    let target = audioDir.appending(path: name)
+                    if (try? fm.linkItem(at: audio.fileURL(name), to: target)) == nil {
+                        try fm.copyItem(at: audio.fileURL(name), to: target)
+                    }
                 }
             }
         } catch {
@@ -181,8 +196,11 @@ public enum Backup {
         public let folder: URL
         /// Bilder, die in der Sicherung wirklich vorhanden sind.
         public let availableImages: Set<String>
+        /// Audiodateien, die in der Sicherung wirklich vorhanden sind (ab Version 5).
+        public var availableAudio: Set<String> = []
 
         var imagesDir: URL { folder.appending(path: Backup.imagesFolder, directoryHint: .isDirectory) }
+        var audioDir: URL { folder.appending(path: Backup.audioFolder, directoryHint: .isDirectory) }
         public func discard() { try? FileManager.default.removeItem(at: folder) }
     }
 
@@ -268,7 +286,16 @@ public enum Backup {
                 available.insert(name)
             }
         }
-        return Opened(manifest: manifest, folder: folder, availableImages: available)
+        var audio = Set<String>()
+        let audioDir = folder.appending(path: audioFolder, directoryHint: .isDirectory)
+        for name in manifest.audioFiles where ImageStore.isOwnFileName(name) {
+            let url = audioDir.appending(path: name)
+            let v = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            if v?.isRegularFile == true, v?.isSymbolicLink != true, fm.fileExists(atPath: url.path) {
+                audio.insert(name)
+            }
+        }
+        return Opened(manifest: manifest, folder: folder, availableImages: available, availableAudio: audio)
     }
 
     // MARK: Einlesen
@@ -288,6 +315,20 @@ public enum Backup {
             }
             if let new = try? images.duplicate(opened.imagesDir.appending(path: name)) { mapping[name] = new }
             progress(index + 1, names.count)
+        }
+        return mapping
+    }
+
+    /// Wie `copyImages`, für die Audiodateien (ab Version 5). Gibt alt → neu zurück.
+    public static func copyAudio(of opened: Opened, into audio: AudioStore,
+                                 isCancelled: @Sendable () -> Bool = { false }) throws -> [String: String] {
+        var mapping: [String: String] = [:]
+        for name in opened.availableAudio.sorted() {
+            if isCancelled() {
+                for new in mapping.values { try? FileManager.default.removeItem(at: audio.fileURL(new)) }
+                throw BackupError.cancelled
+            }
+            if let new = try? audio.duplicate(opened.audioDir.appending(path: name)) { mapping[name] = new }
         }
         return mapping
     }
@@ -312,8 +353,8 @@ public enum Backup {
     /// überschrieben wird. „Ersetzen“ löscht vorher alle Boards und behält die IDs der Sicherung.
     /// Scheitert das Speichern, wird alles zurückgenommen.
     @discardableResult
-    public static func apply(_ manifest: Manifest, imageMapping: [String: String], mode: Mode,
-                             in context: ModelContext) throws -> Result {
+    public static func apply(_ manifest: Manifest, imageMapping: [String: String], audioMapping: [String: String] = [:],
+                             mode: Mode, in context: ModelContext) throws -> Result {
         do {
             var existing = try context.fetch(FetchDescriptor<Board>(sortBy: [SortDescriptor(\.sortIndex)]))
             if mode == .replace {
@@ -352,6 +393,13 @@ public enum Backup {
                     if card.kind == .image {
                         // Fehlt das Bild in der Sicherung, zeigt die Karte „Bild fehlt“.
                         card.imageFile = imageMapping[snapshot.imageFile] ?? snapshot.imageFile
+                    } else if !snapshot.imageFile.isEmpty {
+                        // Linkvorschau oder Cover: fehlt das Bild, zeigt die Karte keines.
+                        card.imageFile = imageMapping[snapshot.imageFile] ?? ""
+                    }
+                    if card.kind == .audio {
+                        // Fehlt die Datei, zeigt die Karte „Audio fehlt“.
+                        card.mediaFile = audioMapping[snapshot.mediaFile] ?? snapshot.mediaFile
                     }
                     context.insert(card)
                     card.board = board

@@ -547,7 +547,7 @@ Status: done
 ## M6 Kreativ (Phase 10)
 
 Wunsch vom 29.11.2026: mehr Farbe und Kreativität, Boards wie auf dem Beispielbild des
-Nutzers. Phase 10a: Notizzettel, Farben, Pfeile, farbige Boards. Phase 10b: Stifte (S-044 – S-046).
+Nutzers. Phase 10a: Notizzettel, Farben, Pfeile, farbige Boards. Phase 10b: Stifte (S-044 – S-046). Phase 10c: Vorschau und Audio (S-047 – S-049).
 
 ### S-039 Notizzettel
 Als Nutzer lege ich einen farbigen Notizzettel auf die Fläche und schreibe gleich darauf.
@@ -670,6 +670,71 @@ UX:
 - Words: Stiftnamen wie oben; Hilfetexte nennen die Taste, z. B. „Marker: kräftige Linie zum Hervorheben (2)“
 Status: done
 
+## Vorschau und Audio (Phase 10c)
+
+Wunsch vom 29.11.2026: Unter einem Link soll eine kleine Vorschau der Seite erscheinen, und Lieder
+vom Mac oder aus Spotify sollen auf das Board und dort spielen. Entscheidungen: Die Vorschau lädt
+automatisch beim Hinzufügen (ersetzt E1 „nur auf Knopfdruck“). Die Spotify-Karte steuert die
+Spotify-App, kein eingebetteter Player.
+
+### S-047 Linkvorschau
+Als Nutzer sehe ich unter einem neuen Link ein Vorschaubild der Seite und ihren Titel.
+Screens: medien
+Depends: S-018
+Acceptance:
+- [self] Beim Hinzufügen (Sheet, Ziehen, ⌘V) holt Pinnwerk Titel und Vorschaubild dieser einen Adresse. Solange es lädt, steht „Vorschau wird geladen …“ auf der Karte.
+- [self] Mit Bild wird die Karte 260 × 208 groß, das Bild liegt oben. Ein eigener Titel bleibt.
+- [self] Board öffnen lädt nichts. mailto-Links laden nichts. Ohne Vorschau bleibt die schlichte Linkkarte, ohne Hinweis.
+- [self] Kontextmenü „Vorschau neu laden“; gibt es keine, sagt ein Hinweis es.
+- [unit] Nur `LinkPreviewService.swift` darf ins Netz, und nur über LinkPresentation von Apple. Ein Test prüft den ganzen Quellcode.
+- [unit] Das Vorschaubild kommt mit in die Sicherung.
+- [manual] Mit echtem Netz: ein Link auf eine Nachrichtenseite bekommt ihr Bild.
+UX:
+- Flow: Link hinzufügen → Karte erscheint sofort → „Vorschau wird geladen …“ → Bild und Titel erscheinen → ⌘Z entfernt die Karte
+- Surface: inline auf der Karte (zeigt einen Wert, den man schon sieht)
+- States: lädt (Text unter dem Titel), keine Vorschau (schlichte Karte), Bild fehlt (schlichte Karte)
+- Words: „Vorschau wird geladen …“, „Vorschau neu laden“, „Für diese Seite gibt es keine Vorschau.“
+- Access: VoiceOver liest wie bisher „Link: Titel, Domain“
+Abweichung: Das Laden ist kein Widerrufen-Schritt. Die Vorschau ist eine Anzeige, keine Änderung.
+Status: done
+
+### S-048 Audio auf dem Board
+Als Nutzer ziehe ich ein Lied oder eine Audiodatei vom Mac auf das Board und spiele es dort ab.
+Screens: medien
+Depends: S-015
+Acceptance:
+- [self] Ziehen aus dem Finder, ⌘V oder „Karte ▸ Audio hinzufügen …“ (⇧⌘T) und das Werkzeug „Audio“ legen je Datei eine Audiokarte an. Die Datei wird in den Ordner „Audio“ kopiert.
+- [self] Titel, Künstler, Länge und Cover kommen aus der Datei, sonst gilt der Dateiname.
+- [self] ▶︎ spielt, ⏸ hält an, Klick auf den Balken springt; Return, Doppelklick und „Abspielen oder anhalten“ (⇧⌘P) tun dasselbe. Es spielt immer nur eine Karte.
+- [self] Löschen hält die Wiedergabe an; Widerrufen bringt die Karte mit Datei zurück.
+- [self] Fehlt die Datei, steht „Datei fehlt“ auf der Karte und ▶︎ gibt einen Hinweis. Dateien, die kein Audio sind, werden abgelehnt.
+- [unit] Schema 5 öffnet Datenbanken aus Schema 4 ohne Verlust; Audiodateien kommen mit in die Sicherung.
+- [manual] Echter Ton aus den Lautsprechern.
+UX:
+- Flow: Datei ziehen, ⇧⌘T oder Werkzeug „Audio“ → Karte erscheint → ▶︎ → ⏸ → ⌘Z widerruft das Hinzufügen
+- Surface: Karte mit Bedienelementen (Cover, Titel, Künstler, Zeit, Knopf, Balken)
+- States: spielt (⏸, Zeit „1:14 / 3:07“), angehalten (▶︎), Datei fehlt (Warnsymbol, grauer Knopf)
+- Words: „Audio“, „Audio hinzufügen …“, „Abspielen“, „Anhalten“, „Abspielen oder anhalten“, „Datei fehlt“, „Diese Datei ist kein unterstütztes Audio.“
+- Access: VoiceOver „Audio: Titel von Künstler, spielt“, Aktion „Abspielen oder anhalten“
+Status: done
+
+### S-049 Spotify-Karte
+Als Nutzer lege ich einen Spotify-Link auf das Board und starte das Lied von dort in der Spotify-App.
+Screens: medien
+Depends: S-018, S-047
+Acceptance:
+- [self] Ein Link auf open.spotify.com (Lied, Album, Playlist, Folge) wird eine Spotify-Karte mit Cover und Titel. Eine „spotify:“-Adresse aus der Spotify-App wird ebenfalls erkannt.
+- [self] ▶︎ sagt der Spotify-App per Apple Events, sie soll das Lied spielen; ⏸ hält an. Die Karte fragt Spotify jede Sekunde nach Stelle, Länge und Künstler und merkt sich den Künstler.
+- [self] Ohne Spotify geht der Link im Browser auf, mit Hinweis. Ohne Erlaubnis sagt ein Hinweis, wo man sie gibt (Datenschutz & Sicherheit > Automation).
+- [manual] Mit echter Spotify-App: Beim ersten ▶︎ fragt macOS einmal, ob Pinnwerk Spotify steuern darf.
+UX:
+- Flow: Spotify-Link ziehen oder einsetzen → Karte mit Cover → ▶︎ → Spotify spielt, die Karte zeigt die Zeit → ⏸
+- Surface: dieselbe Karte wie Audio; Kontextmenü „In Spotify öffnen“, „Im Browser öffnen“
+- Words: „Spotify“ als Untertitel, „Spielt in Spotify“, Hinweise wie oben
+- Access: VoiceOver „Spotify: Titel von Künstler, spielt“
+Abweichung: Pinnwerk spielt Spotify nicht selbst ab. Das erlaubt Spotify nur in seinem eigenen Player.
+Status: done
+
 ---
 
 ## Abdeckung des Briefs
@@ -690,17 +755,19 @@ Status: done
 | Ordnen (Phase 9) | S-031 – S-038 |
 | Kreativ (Phase 10a) | S-039 – S-043 |
 | Stifte (Phase 10b) | S-044 – S-046 |
+| Vorschau und Audio (Phase 10c) | S-047 – S-049 |
 
 ## Testdaten (Seed)
 Die Snapshot-Seiten zeigen nur, was die Stories erlauben: Boards mit Namen,
 Text-, Bild- und Linkkarten mit eigenem Titel, frei platziert und in der Größe
 verändert. Ab Phase 9 Unterboards, Spalten, Fach „Unsortiert“; ab Phase 10a Notizzettel,
 Kartenfarben, Pfeile und Boards mit Farbe und Symbol (Board „Wochenende am See“); ab Phase 10b
-Striche mit allen drei Stiften (Kreis, Sonne, Wellen, Leuchtstift). Keine Tags,
+Striche mit allen drei Stiften (Kreis, Sonne, Wellen, Leuchtstift); ab Phase 10c eine Linkkarte
+mit Vorschaubild, eine Audiokarte (erzeugter Ton) und eine Spotify-Karte. Keine Tags,
 denn die kann man noch nicht anlegen.
 
 ## Später
-Aufgabenlisten · Suche · Export als PDF oder Bild · Linkvorschau auf Knopfdruck ·
+Aufgabenlisten · Suche · Export als PDF oder Bild ·
 Pfeile mit Beschriftung und Bogen · Teile von Strichen radieren · Formen erkennen · siehe docs/research/FUNKTIONSABGLEICH.md
 
 ## Dropped
@@ -709,4 +776,4 @@ Pfeile mit Beschriftung und Bogen · Teile von Strichen radieren · Formen erken
 - Teilen und Zusammenarbeit: nur für mich.
 - iPhone- oder iPad-App: nicht geplant.
 - Bezahlfunktionen, App Store, Notarisierung: keine Veröffentlichung.
-- Linkvorschau in Version 1: keine Netzwerkabrufe.
+- Eingebetteter Spotify-Player: Spotify erlaubt das Abspielen nur im eigenen Player; die Karte steuert die Spotify-App.

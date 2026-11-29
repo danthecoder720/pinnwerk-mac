@@ -184,6 +184,7 @@ enum SelfTest {
         await organize(model, canvas)
         await creative(model, canvas)
         await drawing(model, canvas)
+        await listening(model, canvas)
         menus()
         symbols()
 
@@ -391,6 +392,8 @@ enum SelfTest {
             ("Karte", "Neue Spalte", "k", [.command, .shift]),
             ("Karte", "Neuer Link …", "l", [.command, .shift]),
             ("Karte", "Bild hinzufügen …", "b", [.command, .shift]),
+            ("Karte", "Audio hinzufügen …", "t", [.command, .shift]),
+            ("Karte", "Abspielen oder anhalten", "p", [.command, .shift]),
             ("Karte", "Bearbeiten", "", []),
             ("Karte", "Im Browser öffnen", "o", [.command]),
             ("Karte", "Anordnen", "", []),
@@ -423,7 +426,8 @@ enum SelfTest {
         let names = ["exclamationmark.triangle.fill", "info.circle", "link", "photo", "photo.badge.exclamationmark", "plus",
                      "sidebar.left", "square.on.square", "text.alignleft", "rectangle.split.1x2", "arrow.up.forward.square",
                      "questionmark.square.dashed", "lock.fill", "tray", "tray.fill", "chevron.right", "xmark", "note.text",
-                     "arrow.up.right", "scribble.variable", "scribble"] + BoardSymbol.all.map(\.name)
+                     "arrow.up.right", "scribble.variable", "scribble", "music.note", "play.fill", "pause.fill",
+                     "exclamationmark.triangle"] + BoardSymbol.all.map(\.name)
                      + DrawTool.allCases.map(\.symbol)
             + BoardCanvasView.Tool.allCases.map(\.symbol)
         let missing = names.filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
@@ -1222,6 +1226,191 @@ enum SelfTest {
         model.penColors = [:]
         model.drawTool = .fineliner
         model.selectedBoard = model.topBoards().first?.uid
+    }
+
+    // MARK: Vorschau und Audio (S-047 bis S-049)
+
+    /// Alles mit Attrappen: keine Anfrage ins Netz, kein echtes Spotify, kein Ton.
+    private static func listening(_ model: AppModel, _ canvas: BoardCanvasView) async {
+        let home = model.addBoard(rename: false)
+        model.rename(home.uid, to: "Hören-Test")
+        model.selectedBoard = home.uid
+        guard await waitFor({ canvas.board?.uid == home.uid }) else { return check("Hören-Test: Fläche bereit", false) }
+        canvas.window?.makeFirstResponder(canvas)
+        canvas.setViewport(Viewport(centerX: 300, centerY: 250, zoom: 1))
+        final class Log { var urls: [URL] = []; var scripts: [String] = []; var opened: [URL] = [] }
+        let log = Log()
+        let player = model.player
+        let defaultFetcher = canvas.previewFetcher
+        defer {
+            canvas.previewFetcher = defaultFetcher
+            player.stop()
+            player.runScript = { await MediaPlayer.osascript($0) }
+            player.spotifyInstalled = { NSWorkspace.shared.urlForApplication(withBundleIdentifier: MediaPlayer.spotifyID) != nil }
+            player.openURL = { NSWorkspace.shared.open($0) }
+            player.volume = 1
+        }
+
+        // S-047 Vorschau beim Hinzufügen
+        canvas.previewFetcher = { url in
+            log.urls.append(url)
+            try? await Task.sleep(for: .milliseconds(80))
+            return LinkPreview(title: "Badestelle am Nordufer", image: TestImages.pngData(width: 400, height: 220, hue: 0.5))
+        }
+        let link = canvas.createLinkCard(url: URL(string: "https://www.beispiel-see.de/badestelle")!)
+        let loading: Bool = {
+            guard let id = link?.uid, case .link(_, let domain) = canvas.layers[id]?.content else { return false }
+            return domain == "Vorschau wird geladen …"
+        }()
+        check("S-047 beim Hinzufügen lädt die Vorschau, die Karte sagt es", canvas.isLoadingPreviews && loading)
+        _ = await waitFor { !canvas.isLoadingPreviews }
+        _ = await waitFor { link?.imageFile.isEmpty == false }
+        let previewShown: Bool = { if let id = link?.uid, case .linkPreview = canvas.layers[id]?.content { true } else { false } }()
+        check("S-047 Titel und Vorschaubild kommen, die Karte zeigt das Bild oben",
+              link?.linkTitle == "Badestelle am Nordufer" && model.images.exists(link?.imageFile ?? "") && previewShown
+              && link?.width == CardGeometry.linkPreviewSize.width && link?.height == CardGeometry.linkPreviewSize.height,
+              "\(link?.linkTitle ?? "") \(link?.width ?? 0)×\(link?.height ?? 0)")
+        check("S-047 genau eine Anfrage, nur an diese Adresse", log.urls.map(\.absoluteString) == ["https://www.beispiel-see.de/badestelle"])
+        let other = model.addBoard(rename: false)
+        model.selectedBoard = other.uid
+        _ = await waitFor { canvas.board?.uid == other.uid }
+        model.selectedBoard = home.uid
+        _ = await waitFor { canvas.board?.uid == home.uid }
+        check("S-047 Board öffnen lädt nichts", log.urls.count == 1 && !canvas.isLoadingPreviews)
+        model.deleteBoard(other)
+        model.selectedBoard = home.uid
+        _ = await waitFor { canvas.board?.uid == home.uid }
+        let own = canvas.createLinkCard(url: URL(string: "https://www.beispiel-see.de/kanu")!, title: "Mein Kanu", at: CGPoint(x: 0, y: 300))
+        _ = await waitFor { !canvas.isLoadingPreviews }
+        check("S-047 ein eigener Titel bleibt", own?.linkTitle == "Mein Kanu" && own?.imageFile.isEmpty == false)
+        let mail = canvas.createLinkCard(url: URL(string: "mailto:a@example.com")!, at: CGPoint(x: 0, y: 600))
+        check("S-047 mailto-Links holen keine Vorschau", log.urls.count == 2 && !canvas.isLoadingPreviews && mail != nil)
+        canvas.previewFetcher = { url in log.urls.append(url); return nil }
+        let quiet = canvas.createLinkCard(url: URL(string: "https://kaputt.example.org")!, at: CGPoint(x: 300, y: 600))
+        _ = await waitFor { !canvas.isLoadingPreviews }
+        model.notice = nil
+        check("S-047 ohne Vorschau bleibt die schlichte Linkkarte, ohne Hinweis",
+              quiet?.imageFile == "" && quiet?.height == CardGeometry.linkCardSize.height && model.notice == nil)
+        if let id = quiet?.uid { canvas.loadPreview(id, manual: true) }
+        _ = await waitFor { model.notice != nil }
+        check("S-047 „Vorschau neu laden“ sagt, wenn es keine gibt", model.notice == "Für diese Seite gibt es keine Vorschau.", model.notice ?? "")
+        if let id = link?.uid, let menu = canvas.menu(for: rightClick(canvas, id)) {
+            check("S-047 Kontextmenü „Vorschau neu laden“", menu.items.contains { $0.title == "Vorschau neu laden" })
+        }
+
+        // S-049 Spotify
+        canvas.previewFetcher = { _ in LinkPreview(title: "Sommer am See", image: TestImages.pngData(width: 200, height: 200, hue: 0.4)) }
+        player.spotifyInstalled = { true }
+        player.runScript = { script in
+            log.scripts.append(script)
+            if script.contains("player state") { return .success("playing|spotify:track:abc123|Seebrise|12,5|200000") }
+            return .success("")
+        }
+        let spotify = canvas.createLinkCard(url: URL(string: "https://open.spotify.com/intl-de/track/abc123?si=x")!, at: CGPoint(x: 400, y: 0))
+        _ = await waitFor { !canvas.isLoadingPreviews }
+        let isMedia: Bool = { if let id = spotify?.uid, case .media = canvas.layers[id]?.content { true } else { false } }()
+        check("S-049 ein Spotify-Link wird eine Spotify-Karte mit Cover und Titel",
+              isMedia && spotify?.width == MediaCardLayout.size.width && spotify?.linkTitle == "Sommer am See" && spotify?.imageFile.isEmpty == false)
+        if let spotify {
+            let button = MediaCardLayout(size: MediaCardLayout.size).playButton
+            click(canvas, at: canvas.viewPoint(ofCanvas: CGPoint(x: spotify.x + button.midX, y: spotify.y + button.midY)))
+            _ = await waitFor { log.scripts.contains { $0.contains("play track") } }
+            check("S-049 ▶︎ sagt der Spotify-App, sie soll das Lied spielen",
+                  log.scripts.contains("tell application id \"com.spotify.client\" to play track \"spotify:track:abc123\"")
+                  && player.playingCard == spotify.uid, log.scripts.joined(separator: " / "))
+            _ = await waitFor({ spotify.artist == "Seebrise" }, seconds: 3)
+            check("S-049 Künstler und Länge kommen aus Spotify, die Karte zeigt den Fortschritt",
+                  spotify.artist == "Seebrise" && spotify.duration == 200 && player.state?.position == 12.5,
+                  "\(spotify.artist) \(spotify.duration)")
+            click(canvas, at: canvas.viewPoint(ofCanvas: CGPoint(x: spotify.x + button.midX, y: spotify.y + button.midY)))
+            _ = await waitFor { log.scripts.last?.hasSuffix("to pause") == true }
+            check("S-049 ⏸ hält Spotify an", log.scripts.last?.hasSuffix("to pause") == true && player.playingCard == nil)
+            player.stop()
+            player.spotifyInstalled = { false }
+            player.openURL = { log.opened.append($0) }
+            canvas.toggleMedia(spotify.uid)
+            check("S-049 ohne Spotify geht der Link im Browser auf, mit Hinweis",
+                  log.opened.first?.host() == "open.spotify.com" && model.notice?.contains("nicht installiert") == true)
+            player.spotifyInstalled = { true }
+            player.runScript = { _ in .failure(.notPermitted) }
+            canvas.toggleMedia(spotify.uid)
+            _ = await waitFor { model.notice?.contains("Automation") == true }
+            check("S-049 ohne Erlaubnis sagt ein Hinweis, wo man sie gibt",
+                  model.notice?.contains("Automation") == true && player.playingCard == nil, model.notice ?? "")
+            player.stop()
+        }
+        let pb = NSPasteboard(name: NSPasteboard.Name("pinnwerk-selbsttest-\(UUID().uuidString)"))
+        pb.clearContents()
+        pb.setString("spotify:album:1ATL5GLyefJaxhQzSPVrLX", forType: .string)
+        let before = canvas.cardCount
+        await canvas.insertContents(of: pb, at: CGPoint(x: 700, y: 300))
+        let pastedURI = canvas.cards.values.contains { $0.linkURL == "https://open.spotify.com/album/1ATL5GLyefJaxhQzSPVrLX" }
+        check("S-049 eine spotify:-Adresse wird eine Spotify-Karte", canvas.cardCount == before + 1 && pastedURI)
+
+        // S-048 Audio
+        let dir = URL(fileURLWithPath: "/tmp/Pinnwerk-selbsttest-audio-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let wav = dir.appending(path: "Grillen am Ufer.wav")
+        TestAudio.write(to: wav, seconds: 1.5)
+        let picture = dir.appending(path: "Steg.png")
+        TestImages.write(to: picture, width: 300, height: 200, hue: 0.6, type: .png)
+        player.volume = 0
+        pb.clearContents()
+        pb.writeObjects([wav as NSURL, picture as NSURL])
+        let beforeDrop = canvas.cardCount
+        await canvas.insertContents(of: pb, at: CGPoint(x: 300, y: 300), paste: false)
+        let audio = canvas.cards.values.first { $0.kind == .audio }
+        check("S-048 Audiodatei und Bild zusammen gezogen: eine Audiokarte und eine Bildkarte",
+              canvas.cardCount == beforeDrop + 2 && audio != nil && canvas.cards.values.contains { $0.kind == .image && $0.text == "Steg.png" })
+        check("S-048 die Datei liegt kopiert im Audio-Ordner, Titel und Länge stimmen",
+              model.audio.exists(audio?.mediaFile ?? "") && audio?.text == "Grillen am Ufer" && abs((audio?.duration ?? 0) - 1.5) < 0.1,
+              "\(audio?.text ?? "") \(audio?.duration ?? 0)")
+        if let audio {
+            canvas.select([audio.uid])
+            canvas.toggleMedia(audio.uid)
+            check("S-048 ▶︎ spielt die Audiokarte", player.playingCard == audio.uid && (player.state?.duration ?? 0) > 1)
+            _ = await waitFor({ (player.state?.position ?? 0) > 0.2 }, seconds: 2)
+            check("S-048 der Fortschritt läuft mit", (player.state?.position ?? 0) > 0.2, "\(player.state?.position ?? 0)")
+            let bar = MediaCardLayout(size: MediaCardLayout.size).progress
+            click(canvas, at: canvas.viewPoint(ofCanvas: CGPoint(x: audio.x + bar.midX, y: audio.y + bar.midY)))
+            check("S-048 Klick auf den Balken springt an die Stelle",
+                  abs((player.state?.position ?? 0) - 0.75) < 0.2, "\(player.state?.position ?? 0)")
+            key(canvas, code: 36)
+            check("S-048 Return hält an", player.playingCard == nil && player.state?.card == audio.uid)
+            key(canvas, code: 36)
+            check("S-048 Return spielt weiter", player.playingCard == audio.uid)
+            canvas.select([audio.uid])
+            canvas.deleteSelection()
+            check("S-048 Löschen hält die Wiedergabe an", player.state == nil && canvas.card(audio.uid) == nil)
+            canvas.undoManager?.undo()
+            let back = canvas.card(audio.uid)
+            check("S-048 Widerrufen bringt die Audiokarte mit Datei zurück", back != nil && model.audio.exists(back?.mediaFile ?? ""))
+        }
+        let ghost = Card(kind: .audio, x: 700, y: 500, width: 300, height: 84)
+        ghost.mediaFile = "\(UUID().uuidString).mp3"
+        ghost.text = "Verschwunden"
+        model.container.mainContext.insert(ghost)
+        ghost.board = home
+        canvas.reloadCards()
+        let ghostMissing: Bool = { if case .media(_, _, let time, _, _, _, true) = canvas.layers[ghost.uid]?.content { time == "Datei fehlt" } else { false } }()
+        model.notice = nil
+        canvas.toggleMedia(ghost.uid)
+        check("S-048 fehlt die Datei, sagt die Karte es, und ▶︎ gibt einen Hinweis",
+              ghostMissing && model.notice == "Die Audiodatei fehlt." && player.playingCard == nil)
+        let text = dir.appending(path: "notiz.txt")
+        try? Data("x".utf8).write(to: text)
+        model.notice = nil
+        _ = await canvas.importAudio([text], at: nil)
+        check("S-048 eine Datei, die kein Audio ist, wird abgelehnt", model.notice == "Diese Datei ist kein unterstütztes Audio.")
+        check("S-048 VoiceOver liest Titel, Künstler und Zustand",
+              canvas.accessibilityLabelText(of: ghost) == "Audio: Verschwunden, Datei fehlt")
+    }
+
+    private static func rightClick(_ canvas: BoardCanvasView, _ id: UUID) -> NSEvent {
+        let card = canvas.card(id)!
+        let p = canvas.viewPoint(ofCanvas: CGPoint(x: card.x + 20, y: card.y + card.height - 20))
+        return mouse(.rightMouseDown, canvas, p)!
     }
 
     // MARK: Hilfen

@@ -110,7 +110,7 @@ nonisolated final class CardLayer: CALayer {
         }
         textLayer.frame = textFrame
         textLayer.setNeedsDisplay()
-        if case .image = content {
+        if content.wantsImage || content == .image(missing: true) {
             if imageLayer == nil {
                 let layer = CALayer()
                 layer.anchorPoint = .zero
@@ -121,9 +121,14 @@ nonisolated final class CardLayer: CALayer {
                 layer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
                 insertSublayer(layer, below: textLayer)
                 imageLayer = layer
-                imageLayer?.frame = bounds
             }
+            layoutImage()
             if content == .image(missing: true) { setImage(nil, step: 0) }
+        } else if imageLayer != nil {
+            imageLayer?.removeFromSuperlayer()
+            imageLayer = nil
+            loadedStep = 0
+            requestedStep = 0
         }
     }
 
@@ -137,6 +142,12 @@ nonisolated final class CardLayer: CALayer {
     private var textFrame: CGRect {
         if case .image = content { return bounds.insetBy(dx: 8, dy: 8) }
         if case .column = content { return CGRect(x: Self.textInset.width, y: 10, width: max(bounds.width - 2 * Self.textInset.width, 1), height: max(bounds.height - 20, 1)) }
+        if case .media = content { return bounds }
+        if case .linkPreview = content {
+            let top = max(0, bounds.height - CardGeometry.linkPreviewTextHeight)
+            return CGRect(x: Self.textInset.width, y: top + 10, width: max(bounds.width - 2 * Self.textInset.width, 1),
+                          height: max(bounds.height - top - 16, 1))
+        }
         return bounds.insetBy(dx: Self.textInset.width, dy: Self.textInset.height)
     }
 
@@ -145,9 +156,28 @@ nonisolated final class CardLayer: CALayer {
         shadowPath = CGPath(roundedRect: bounds, cornerWidth: Self.cornerRadius,
                             cornerHeight: Self.cornerRadius, transform: nil)
         textLayer.frame = textFrame
-        imageLayer?.frame = bounds
+        layoutImage()
         layoutStroke()
         layoutHandle()
+    }
+
+    /// Wo das Bild liegt: ganze Karte (Bildkarte), oben (Linkvorschau) oder im Cover-Feld.
+    private func layoutImage() {
+        guard let imageLayer else { return }
+        switch content {
+        case .linkPreview:
+            imageLayer.frame = CGRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - CardGeometry.linkPreviewTextHeight))
+            imageLayer.cornerRadius = Self.cornerRadius
+            imageLayer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        case .media:
+            imageLayer.frame = MediaCardLayout(size: bounds.size).cover
+            imageLayer.cornerRadius = 6
+            imageLayer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+        default:
+            imageLayer.frame = bounds
+            imageLayer.cornerRadius = Self.cornerRadius
+            imageLayer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+        }
     }
 
     /// Der Strich folgt dem Kartenrechteck: Verschieben bewegt ihn, Größe ändern streckt ihn.
@@ -326,6 +356,10 @@ nonisolated final class CardTextLayer: CALayer {
                 drawColumn(title: title, empty: empty)
             case .stroke:
                 break
+            case .linkPreview(let title, let domain):
+                drawLink(title: title, domain: domain)
+            case .media(let title, let subtitle, let time, let progress, let playing, let cover, let missing):
+                drawMedia(title: title, subtitle: subtitle, time: time, progress: progress, playing: playing, cover: cover, missing: missing)
             }
         }
         NSGraphicsContext.current = previous
@@ -358,6 +392,60 @@ nonisolated final class CardTextLayer: CALayer {
             .font: domainFont,
             .foregroundColor: CardPalette.secondaryText(tint),
         ]).draw(with: domainRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+    }
+
+    /// Audio- und Spotify-Karte (S-048, S-049): Cover, Titel, Untertitel und Zeit, rechts
+    /// ▶︎/⏸ in einem Kreis, unten der Fortschrittsbalken. Aufbau aus MediaCardLayout.
+    private func drawMedia(title: String, subtitle: String, time: String, progress: Double?,
+                           playing: Bool, cover: Bool, missing: Bool) {
+        let layout = MediaCardLayout(size: bounds.size)
+        if !cover {
+            let path = NSBezierPath(roundedRect: layout.cover, xRadius: 6, yRadius: 6)
+            (tint.map(CardPalette.border) ?? NSColor.labelColor.withAlphaComponent(0.08)).setFill()
+            path.fill()
+            if let note = symbol(missing ? "exclamationmark.triangle" : "music.note", size: 22, color: CardPalette.secondaryText(tint)) {
+                let s = note.size
+                note.draw(in: CGRect(x: layout.cover.midX - s.width / 2, y: layout.cover.midY - s.height / 2, width: s.width, height: s.height))
+            }
+        }
+        let titleFont = NSFont.systemFont(ofSize: CardLayer.fontSize, weight: .semibold)
+        let small = NSFont.systemFont(ofSize: 11)
+        let lineHeight = ceil(titleFont.ascender - titleFont.descender + titleFont.leading)
+        let smallHeight = ceil(small.ascender - small.descender + small.leading)
+        let text = layout.text
+        NSAttributedString(string: title, attributes: [.font: titleFont, .foregroundColor: CardPalette.text(tint)])
+            .draw(with: CGRect(x: text.minX, y: text.minY, width: text.width, height: lineHeight),
+                  options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        var y = text.minY + lineHeight
+        for line in [subtitle, time] where !line.isEmpty && y + smallHeight <= layout.progress.minY + 2 {
+            NSAttributedString(string: line, attributes: [.font: small, .foregroundColor: CardPalette.secondaryText(tint)])
+                .draw(with: CGRect(x: text.minX, y: y, width: text.width, height: smallHeight),
+                      options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            y += smallHeight
+        }
+        if let progress {
+            let track = NSBezierPath(roundedRect: layout.progress.insetBy(dx: 0, dy: 2.5), xRadius: 1.5, yRadius: 1.5)
+            NSColor.labelColor.withAlphaComponent(0.12).setFill()
+            track.fill()
+            var done = layout.progress.insetBy(dx: 0, dy: 2.5)
+            done.size.width *= CGFloat(min(1, max(0, progress)))
+            if done.width > 0 {
+                (tint.map(CardPalette.ink) ?? NSColor.controlAccentColor).setFill()
+                NSBezierPath(roundedRect: done, xRadius: 1.5, yRadius: 1.5).fill()
+            }
+        }
+        let button = layout.playButton
+        let fill: NSColor = missing ? NSColor.labelColor.withAlphaComponent(0.15) : (tint.map(CardPalette.ink) ?? .controlAccentColor)
+        fill.setFill()
+        NSBezierPath(ovalIn: button).fill()
+        let glyph = playing ? "pause.fill" : "play.fill"
+        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .bold).applying(.init(paletteColors: [.white]))
+        if let image = NSImage(systemSymbolName: glyph, accessibilityDescription: nil)?.withSymbolConfiguration(config) {
+            let s = image.size
+            // ▶︎ optisch mittig: einen Punkt nach rechts.
+            let dx: CGFloat = playing ? 0 : 1
+            image.draw(in: CGRect(x: button.midX - s.width / 2 + dx, y: button.midY - s.height / 2, width: s.width, height: s.height))
+        }
     }
 
     private func symbol(_ name: String, size: CGFloat, color: NSColor) -> NSImage? {
@@ -444,8 +532,34 @@ nonisolated enum CardContent: Equatable, Sendable {
     case column(title: String, empty: Bool)
     /// Phase 10b: ein Strich (S-044). `points` liegen bezogen auf die Karte (0 bis 1).
     case stroke(pen: Pen, color: CardColor?, points: [CGPoint])
+    /// Phase 10c: Linkkarte mit Vorschaubild oben (S-047).
+    case linkPreview(title: String, domain: String)
+    /// Phase 10c: Audiokarte oder Spotify-Karte (S-048, S-049). `time` steht unter dem Titel,
+    /// `progress` 0 bis 1 (nil: kein Balken), `cover`: ein Bild liegt im Cover-Feld.
+    case media(title: String, subtitle: String, time: String, progress: Double?, playing: Bool, cover: Bool, missing: Bool)
 
     var isStroke: Bool { if case .stroke = self { true } else { false } }
+
+    /// Was die Karte zeigt, wenn ihr Bild fehlt.
+    var withoutImage: CardContent {
+        switch self {
+        case .image: .image(missing: true)
+        case .linkPreview(let title, let domain): .link(title: title, domain: domain)
+        case .media(let t, let s, let time, let p, let playing, _, let missing):
+            .media(title: t, subtitle: s, time: time, progress: p, playing: playing, cover: false, missing: missing)
+        default: self
+        }
+    }
+
+    /// Braucht die Karte ein Bild aus dem Bilder-Ordner?
+    var wantsImage: Bool {
+        switch self {
+        case .image(let missing): !missing
+        case .linkPreview: true
+        case .media(_, _, _, _, _, let cover, _): cover
+        default: false
+        }
+    }
 }
 
 /// Das dezente Punktraster der Fläche (S-005). Ohne Zeichnen: Ein einziger Punkt wird von

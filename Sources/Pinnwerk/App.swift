@@ -78,8 +78,14 @@ enum Store {
         return url.deletingLastPathComponent().appending(path: "Images", directoryHint: .isDirectory)
     }
 
+    /// Audiodateien (Phase 10c) ebenso: `Audio/` bzw. `<datei>-Audio`.
+    static var audioURL: URL {
+        if isOverridden { return URL(fileURLWithPath: url.path + "-Audio", isDirectory: true) }
+        return url.deletingLastPathComponent().appending(path: "Audio", directoryHint: .isDirectory)
+    }
+
     /// Einmalig vor einer Umstellung des Datenmodells (Schema 2 in Phase 9, Schema 3 in Phase 10a, Schema 4 in
-    /// Phase 10b): Kopie der alten Datenbank in „Sicherungen/Datenbank vor Schema N“.
+    /// Phase 10b, Schema 5 in Phase 10c): Kopie der alten Datenbank in „Sicherungen/Datenbank vor Schema N“.
     /// Die Umstellung geht nur vorwärts.
     static func copyBefore(schema version: Int) {
         guard !isOverridden else { return }
@@ -97,7 +103,7 @@ enum Store {
     }
 
     static func makeContainer() -> ModelContainer {
-        copyBefore(schema: 4)
+        copyBefore(schema: 5)
         do {
             return try PinnwerkStore.container(at: url)
         } catch {

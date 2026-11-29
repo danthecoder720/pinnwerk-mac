@@ -143,6 +143,7 @@ enum SnapshotPage: String, CaseIterable {
     case pfeilWerkzeug = "pfeil-werkzeug"
     case zeichnen = "zeichnen"
     case strichAusgewaehlt = "strich-ausgewaehlt"
+    case medien = "medien"
 
     func prepare(_ model: AppModel) {
         let boards = model.boards()
@@ -242,6 +243,18 @@ enum SnapshotPage: String, CaseIterable {
             default:
                 break
             }
+        case .medien:
+            // S-047 bis S-049: Linkvorschau, Audiokarte (spielt, 40 %) und Spotify-Karte.
+            // Der Zustand „spielt“ ist nur vorgegeben, es erklingt nichts.
+            let creative = boards.first { $0.name == SeedData.creativeBoardName }
+            model.selectedBoard = creative?.uid
+            canvas?.show(creative)
+            canvas?.setViewport(Viewport(centerX: 330, centerY: 560, zoom: 1))
+            if let audio = creative?.cards.first(where: { $0.kind == .audio }) {
+                model.player.inject(.init(card: audio.uid, playing: true, position: 74.8, duration: 187))
+                canvas?.select([audio.uid])
+            }
+            focus(canvas)
         }
     }
 
@@ -276,6 +289,7 @@ enum SnapshotPage: String, CaseIterable {
         model.importRequest = nil
         model.importPhase = nil
         model.inboxOpen = false
+        model.player.inject(nil)
         if model.arrowMode { model.canvas?.setArrowMode(false) }
         if model.drawMode { model.canvas?.setDrawMode(false) }
         if self == .boardZoom25, let canvas = model.canvas, let board = canvas.board {

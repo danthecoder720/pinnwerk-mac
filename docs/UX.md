@@ -188,3 +188,15 @@ Abweichungen und Regeln:
   in der Akzentfarbe und den Griff. Getroffen werden sie nur auf ihrer Linie, damit sie Karten darunter
   nicht verdecken.
 - **Leuchtstift** zu 40 % deckend, damit Text darunter lesbar bleibt.
+
+### Vorschau und Audio (Stand nach Phase 10c)
+
+- **Werkzeugleiste**: neues Werkzeug „Audio“ nach „Bild“ (Notenzeichen, Koralle).
+- **Linkvorschau**: Bild oben über die ganze Breite, darunter Link-Symbol, Titel und Domain.
+  Während des Ladens steht „Vorschau wird geladen …“ an Stelle der Domain. Kein Spinner.
+- **Audio- und Spotify-Karte** (300 × 84): Cover links (64 pt, abgerundet), daneben Titel halbfett,
+  Künstler, Zeit; rechts ein runder Knopf ▶︎/⏸ in der Akzentfarbe (bei farbigen Karten in deren Farbe);
+  unten ein schmaler Fortschrittsbalken. Ohne Cover ein Notenzeichen, fehlt die Datei ein Warnsymbol.
+  Größe ändern macht sie nur breiter oder schmaler.
+- **Klicks**: Knopf spielt oder hält an, Balken springt, der Rest der Karte wählt aus und zieht wie
+  bisher. Doppelklick und Return spielen statt zu bearbeiten; der Titel ändert sich über das Kontextmenü.

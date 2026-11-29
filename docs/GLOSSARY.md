@@ -43,6 +43,10 @@ verwendet Pinnwerk Apples deutsche Standardwörter.
 | Radierer | Löscht ganze Striche, über die man zieht | Gummi, Löschwerkzeug |
 | Strich | Eine gezeichnete Linie; liegt wie eine Karte auf der Fläche | Zeichnung, Pfad, Linie |
 | Stiftleiste | Leiste unten auf der Fläche, solange man zeichnet | Werkzeugpalette, Zeichenleiste |
+| Vorschau | Bild und Titel einer Web-Seite auf ihrer Linkkarte | Thumbnail, Linkvorschaubild, Embed |
+| Audiokarte | Karte mit einer Audiodatei vom Mac, spielt in Pinnwerk | Musikkarte, Sounddatei, Player |
+| Spotify-Karte | Linkkarte zu Spotify mit Cover, steuert die Spotify-App | Spotify-Player, Einbettung |
+| Cover | Bild links auf einer Audio- oder Spotify-Karte | Albumbild, Artwork |
 | Werkzeug „Pfeil“ | Zustand, in dem Ziehen von Karte zu Karte Pfeile anlegt | Pfeilmodus, Verbindungsmodus |
 | Board-Symbol | Bildchen eines Boards in Seitenleiste und Board-Karte | Icon, Emoji |
 | Fläche (Farbe) | Die leicht warm getönte Fläche hinter den Karten | Hintergrund, Leinwand |
@@ -80,6 +84,10 @@ verwendet Pinnwerk Apples deutsche Standardwörter.
 | Zeichnen | Werkzeug „Stift“ an und aus (⇧⌘D); Name des Schritts beim Widerrufen | Malen, Skizzieren |
 | Radieren | Striche mit dem Radierer löschen; Name des Schritts beim Widerrufen | Ausradieren, Wegwischen |
 | Fertig (Stiftleiste) | Zeichnen beenden, wie Esc | Schließen, Beenden |
+| Vorschau neu laden | Titel und Bild der Seite noch einmal holen | Aktualisieren, Neu abrufen |
+| Audio hinzufügen … | Audiodateien auswählen und als Karten anlegen (⇧⌘T) | Musik importieren, Hochladen |
+| Abspielen / Anhalten | Audio- oder Spotify-Karte starten bzw. pausieren (⇧⌘P) | Play, Pause, Stopp |
+| In Spotify öffnen | Den Spotify-Link in der Spotify-App zeigen | In App öffnen |
 | Sicherung exportieren … | Alle Boards in eine Sicherung schreiben | Backup erstellen, Speichern unter |
 | Sicherung importieren … | Eine Sicherung einlesen | Wiederherstellen, Laden |
 | Hinzufügen (Import) | Boards der Sicherung zu den vorhandenen dazunehmen | Zusammenführen |

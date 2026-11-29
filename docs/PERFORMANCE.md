@@ -93,6 +93,24 @@ Ein Strich ist eine CAShapeLayer in seiner Karte. Verschieben und Zoomen rechnen
 Sein Pfad wird nur beim Laden und bei Größenänderung gebaut; das macht das Öffnen etwa 30 ms
 langsamer. Während man zeichnet, wird nur die Vorschau neu gebaut. Gemessen wurde einmal.
 
+## Vorschau und Audio (Phase 10c)
+
+Schema 5. Im Messlauf sind von den 500 Karten 25 Linkkarten mit Vorschaubild und 25 Audiokarten
+mit Cover; dazu 160 Pfeile und 100 Striche:
+
+| Messung | Wert |
+| --- | --- |
+| Verschieben 50 % und 10 % (alle sichtbar), Zoomen 10–200 % | je 60 Bilder/s, 0 Bilder über 33 ms |
+| Hauptthread je Bild (Mittel) | 0,8–1,3 ms |
+| Board öffnen | 230 ms (Flächenaufbau 91 ms) |
+| Speicher bei 100 % | 170 MB (vorher 96 MB: die 50 Vorschaubilder und Cover sind die 1600 × 1200-Testbilder) |
+
+Vorschaubild und Cover laden wie Bildkarten nur in Sichtweite und nur so groß, wie sie gerade zu
+sehen sind. Eine spielende Karte zeichnet sich fünfmal pro Sekunde neu (Spotify einmal pro
+Sekunde), nur diese eine. Gemessen wurde zweimal: Im ersten Lauf hing beim Verschieben ein Bild
+1,2 s, der Hauptthread der App brauchte dabei höchstens 17 ms (also ein Hänger außerhalb der
+App); der zweite Lauf hatte überall 60 Bilder/s.
+
 ## So wird gemessen
 
 ```bash

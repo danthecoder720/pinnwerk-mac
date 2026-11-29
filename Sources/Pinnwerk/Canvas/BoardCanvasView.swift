@@ -9,7 +9,9 @@ import PinnwerkKit
 /// gemeinsamen „Welt“-Ebene; Verschieben und Zoomen ändern nur deren Transformation.
 /// Beim Ziehen bewegt sich nur die Ebene, ins Datenmodell wird erst beim Loslassen geschrieben.
 final class BoardCanvasView: NSView {
-    weak var model: AppModel?
+    weak var model: AppModel? {
+        didSet { model?.player.onChange = { [weak self] id in self?.mediaChanged(id) } }
+    }
     private(set) var board: Board?
     private(set) var viewport = Viewport()
 
@@ -68,6 +70,12 @@ final class BoardCanvasView: NSView {
     private var spaceHeld = false
     /// Öffnet Links im Standardbrowser. Der Selbsttest ersetzt das, damit kein Browser aufgeht.
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    /// Linkvorschau (S-047): Karten, deren Vorschau gerade lädt, und wer sie holt. In Testläufen
+    /// (APP_STORE gesetzt) gibt es kein Netzwerk; der Selbsttest setzt eine eigene Quelle.
+    var loadingPreviews: Set<UUID> = []
+    var previewFetcher: @MainActor (URL) async -> LinkPreview? = { url in
+        Store.isOverridden ? nil : await LinkPreviewService.fetch(url)
+    }
     private var loader: ImageLoader? {
         if _loader == nil, let store = model?.images { _loader = ImageLoader(store: store) }
         return _loader
@@ -212,6 +220,7 @@ final class BoardCanvasView: NSView {
         layers[id] = nil
         cards[id] = nil
         selection.remove(id)
+        model?.player.cardRemoved(id)
         layoutArrows(touching: [id])
     }
 
@@ -232,15 +241,15 @@ final class BoardCanvasView: NSView {
         layer.update(frame: rect(of: card))
         layoutArrows(touching: [card.uid])
         CATransaction.commit()
-        if card.kind == .image { updateImages() }
+        if card.kind == .image || layer.content.wantsImage { updateImages() }
     }
 
     /// Was eine Karte zeigt. Ob ein Bild fehlt, stellt erst das Laden fest.
     private func content(of card: Card) -> CardContent {
         switch card.kind {
         case .text: .text(card.text)
-        case .link: .link(title: LinkAddress.displayTitle(title: card.linkTitle, address: card.linkURL),
-                          domain: LinkAddress.subtitle(title: card.linkTitle, address: card.linkURL))
+        case .link: linkContent(of: card)
+        case .audio: mediaContent(of: card) ?? .text(card.text)
         case .image: .image(missing: card.imageFile.isEmpty)
         case .board:
             target(of: card).map { .board(name: $0.name, count: BoardTree.cardCount(of: $0), symbol: BoardSymbol.resolved($0.symbol)) }
@@ -260,7 +269,7 @@ final class BoardCanvasView: NSView {
     /// Farbe der Karte: eigene Farbe, bei Board-Karten die des Boards (S-043).
     private func tint(of card: Card) -> CardColor? {
         switch card.kind {
-        case .text, .link, .column: CardColor.named(card.color)
+        case .text, .link, .column, .audio: CardColor.named(card.color)
         case .board: target(of: card).map { CardColor.forBoard(raw: $0.color, id: $0.uid) }
         case .image, .shortcut, .arrow, .stroke: nil
         }
@@ -272,9 +281,14 @@ final class BoardCanvasView: NSView {
         guard let loader else { return }
         let scale = Double(backingScale)
         for (id, layer) in layers {
-            guard case .image(let missing) = layer.content, !missing, let card = cards[id] else { continue }
+            guard layer.content.wantsImage, let card = cards[id] else { continue }
             if layer.isNearScreen {
-                let step = ImageStore.pixelStep(cardSize: rect(of: card).size, zoom: viewport.zoom, backingScale: scale)
+                let size: CGSize = switch layer.content {
+                case .media: MediaCardLayout(size: rect(of: card).size).cover.size
+                case .linkPreview: CGSize(width: card.width, height: max(1, card.height - CardGeometry.linkPreviewTextHeight))
+                default: rect(of: card).size
+                }
+                let step = ImageStore.pixelStep(cardSize: size, zoom: viewport.zoom, backingScale: scale)
                 guard layer.loadedStep < step, layer.requestedStep < step else { continue }
                 layer.requestedStep = step
                 let file = card.imageFile
@@ -285,7 +299,7 @@ final class BoardCanvasView: NSView {
                     if let image {
                         if layer.isNearScreen { layer.setImage(image, step: step) } else { layer.requestedStep = 0 }
                     } else if !loader.store.exists(file) {
-                        layer.setContent(.image(missing: true))
+                        layer.setContent(layer.content.withoutImage)
                         self.accessibilityCache = nil
                     } else {
                         layer.requestedStep = 0
@@ -536,6 +550,10 @@ final class BoardCanvasView: NSView {
             openLink(hit)
             return
         }
+        // S-048, S-049: Knopf ▶︎/⏸ und Fortschrittsbalken.
+        if let hit, !event.modifierFlags.contains(.shift), handleMediaClick(on: hit, at: p, clickCount: event.clickCount) {
+            return
+        }
         if event.clickCount == 2 {
             if let hit { openOrEdit(hit) } else { createTextCard(at: p) }
             return
@@ -691,6 +709,9 @@ final class BoardCanvasView: NSView {
     private func resized(_ card: Card, _ original: CGRect, to point: CGPoint) -> CGRect {
         switch card.kind {
         case .image: CardGeometry.resizedKeepingAspect(original, bottomRight: point)
+        case _ where card.isPlayable:
+            // Audio- und Spotify-Karten: nur breiter oder schmaler, die Höhe bleibt.
+            CGRect(x: original.minX, y: original.minY, width: max(200, point.x - original.minX), height: original.height)
         case .column: CGRect(x: original.minX, y: original.minY,
                              width: max(ColumnLayout.minWidth, point.x - original.minX), height: original.height)
         default: CardGeometry.resized(original, bottomRight: point)
@@ -718,12 +739,29 @@ final class BoardCanvasView: NSView {
                 menu.addItem(withTitle: "Bearbeiten", action: #selector(editSelectedMenu(_:)), keyEquivalent: "")
                     .representedObject = hit
             case .link:
+                if card.spotifyURI != nil {
+                    addPlayItem(to: menu, hit)
+                    menu.addItem(withTitle: "In Spotify öffnen", action: #selector(openSpotifyMenu(_:)), keyEquivalent: "")
+                        .representedObject = hit
+                }
                 menu.addItem(withTitle: "Im Browser öffnen", action: #selector(openLinkMenu(_:)), keyEquivalent: "")
                     .representedObject = hit
                 menu.addItem(withTitle: "Titel bearbeiten", action: #selector(editSelectedMenu(_:)), keyEquivalent: "")
                     .representedObject = hit
                 menu.addItem(withTitle: "Adresse bearbeiten …", action: #selector(editAddressMenu(_:)), keyEquivalent: "")
                     .representedObject = hit
+                if let scheme = URL(string: card.linkURL)?.scheme, scheme == "https" || scheme == "http" {
+                    menu.addItem(withTitle: "Vorschau neu laden", action: #selector(reloadPreviewMenu(_:)), keyEquivalent: "")
+                        .representedObject = hit
+                }
+            case .audio:
+                addPlayItem(to: menu, hit)
+                menu.addItem(withTitle: "Titel bearbeiten", action: #selector(editSelectedMenu(_:)), keyEquivalent: "")
+                    .representedObject = hit
+                let reveal = menu.addItem(withTitle: "Im Finder zeigen", action: #selector(revealAudioMenu(_:)), keyEquivalent: "")
+                reveal.representedObject = hit
+                menu.autoenablesItems = false
+                reveal.isEnabled = model?.audio.exists(card.mediaFile) ?? false
             case .image:
                 // S-017: Fehlt die Datei, ist „Im Finder zeigen“ ausgegraut.
                 let item = menu.addItem(withTitle: "Im Finder zeigen", action: #selector(revealImageMenu(_:)), keyEquivalent: "")
@@ -771,6 +809,7 @@ final class BoardCanvasView: NSView {
                 case .column: "Spalte"
                 case .link: "Link …"
                 case .image: "Bild …"
+                case .audio: "Audio …"
                 }
                 let item = new.addItem(withTitle: title, action: #selector(newToolHere(_:)), keyEquivalent: "")
                 item.representedObject = [tool.rawValue, value] as [Any]
@@ -789,6 +828,28 @@ final class BoardCanvasView: NSView {
         }
         for item in menu.items { item.target = self }
         return menu
+    }
+
+    private func addPlayItem(to menu: NSMenu, _ id: UUID) {
+        let playing = model?.player.playingCard == id
+        menu.addItem(withTitle: playing ? "Anhalten" : "Abspielen", action: #selector(playMenu(_:)), keyEquivalent: "")
+            .representedObject = id
+    }
+
+    @objc private func playMenu(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { toggleMedia(id) }
+    }
+
+    @objc private func openSpotifyMenu(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { openInSpotify(id) }
+    }
+
+    @objc private func reloadPreviewMenu(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { loadPreview(id, manual: true) }
+    }
+
+    @objc private func revealAudioMenu(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { revealAudio(id) }
     }
 
     @objc private func openLinkMenu(_ sender: NSMenuItem) {
@@ -834,7 +895,7 @@ final class BoardCanvasView: NSView {
         case 49: // Leertaste: halten und ziehen verschiebt die Fläche
             if !spaceHeld { spaceHeld = true; NSCursor.openHand.set() }
         case 36, 76: // Return, Enter
-            if selection.count == 1, let id = selection.first { beginEditing(id) }
+            if let id = selectedPlayable { toggleMedia(id) } else if selection.count == 1, let id = selection.first { beginEditing(id) }
         case 53: // Esc
             if isDrawing { cancelDrawing() } else if model?.drawMode == true { setDrawMode(false) } else if model?.arrowMode == true { setArrowMode(false) } else { selection = [] }
         case 48: // Tab: zur Seitenleiste und zurück (S-026)
@@ -1174,7 +1235,7 @@ final class BoardCanvasView: NSView {
             return
         }
         card.text = text
-        if card.kind == .column {
+        if card.kind == .column || card.kind == .audio {
             refresh(card)
             model?.scheduleSave()
             return
@@ -1227,7 +1288,20 @@ final class BoardCanvasView: NSView {
                     MainActor.assumeIsolated { self?.beginEditing(id) }
                     return true
                 })
-            case .link:
+            case .link, .audio:
+                if card.isPlayable {
+                    actions.append(NSAccessibilityCustomAction(name: "Abspielen oder anhalten") { [weak self] in
+                        MainActor.assumeIsolated { self?.toggleMedia(id) }
+                        return true
+                    })
+                }
+                if card.kind == .audio {
+                    actions.append(NSAccessibilityCustomAction(name: "Titel bearbeiten") { [weak self] in
+                        MainActor.assumeIsolated { self?.beginEditing(id) }
+                        return true
+                    })
+                    break
+                }
                 actions.append(NSAccessibilityCustomAction(name: "Im Browser öffnen") { [weak self] in
                     MainActor.assumeIsolated { self?.openLink(id) }
                     return true
@@ -1291,7 +1365,17 @@ final class BoardCanvasView: NSView {
             if let color = CardColor.named(card.color) { return "Notizzettel \(color.title): \(card.text)" }
             return "Textkarte: \(card.text)"
         case .link:
-            return "Link: \(LinkAddress.displayTitle(title: card.linkTitle, address: card.linkURL)), \(LinkAddress.domain(of: card.linkURL))"
+            let title = LinkAddress.displayTitle(title: card.linkTitle, address: card.linkURL)
+            if card.spotifyURI != nil {
+                let artist = card.artist.isEmpty ? "" : " von \(card.artist)"
+                return "Spotify: \(title)\(artist)\(model?.player.playingCard == card.uid ? ", spielt" : "")"
+            }
+            return "Link: \(title), \(LinkAddress.domain(of: card.linkURL))"
+        case .audio:
+            let artist = card.artist.isEmpty ? "" : " von \(card.artist)"
+            let missing = model?.audio.exists(card.mediaFile) == true ? "" : ", Datei fehlt"
+            let playing = model?.player.playingCard == card.uid ? ", spielt" : ""
+            return "Audio: \(card.text.isEmpty ? "ohne Titel" : card.text)\(artist)\(missing)\(playing)"
         case .image:
             if layers[card.uid]?.content == .image(missing: true) { return "Bildkarte, Bild fehlt" }
             return card.text.isEmpty ? "Bildkarte" : "Bildkarte, \(card.text)"

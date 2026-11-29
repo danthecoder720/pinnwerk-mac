@@ -287,5 +287,38 @@ enum SeedData {
             return CGPoint(x: x, y: 410 + 7 * sin(Double(i) / 4))
         }
         stroke(waves, .marker, .sky)
+        insertListening(add: add, model: model)
+    }
+
+    static let previewTitle = "Zeltplatz am Seeufer"
+    static let audioTitle = "Lagerfeuer am Abend"
+    static let spotifyTitle = "Sommer am See"
+
+    /// Phase 10c (S-047 bis S-049): Linkkarte mit Vorschaubild, Audiokarte mit Cover und eine
+    /// Spotify-Karte. Bilder und Ton werden erzeugt, nichts kommt aus dem Netz.
+    private static func insertListening(add: (Card) -> Card, model: AppModel) {
+        let tmp = URL(fileURLWithPath: "/tmp/Pinnwerk-seed-audio-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let preview = Card(kind: .link, x: 0, y: 470, width: CardGeometry.linkPreviewSize.width, height: CardGeometry.linkPreviewSize.height)
+        preview.linkURL = "https://www.beispiel-see.de/zeltplatz"
+        preview.linkTitle = previewTitle
+        if let data = TestImages.pngData(width: 520, height: 284, hue: 0.55) { preview.imageFile = (try? model.images.importData(data))?.fileName ?? "" }
+        _ = add(preview)
+        let wav = tmp.appending(path: "Lagerfeuer.wav")
+        let audio = Card(kind: .audio, x: 300, y: 480, width: MediaCardLayout.size.width, height: MediaCardLayout.size.height)
+        if TestAudio.write(to: wav, seconds: 4), let file = try? model.audio.importFile(at: wav) { audio.mediaFile = file }
+        audio.text = audioTitle
+        audio.artist = "Die Wanderer"
+        audio.duration = 187
+        if let data = TestImages.pngData(width: 200, height: 200, hue: 0.08) { audio.imageFile = (try? model.images.importData(data))?.fileName ?? "" }
+        _ = add(audio)
+        let spotify = Card(kind: .link, x: 300, y: 590, width: MediaCardLayout.size.width, height: MediaCardLayout.size.height)
+        spotify.linkURL = "https://open.spotify.com/track/0Pinnwerk0Beispiel0Lied0"
+        spotify.linkTitle = spotifyTitle
+        spotify.artist = "Seebrise"
+        spotify.color = CardColor.sage.rawValue
+        if let data = TestImages.pngData(width: 200, height: 200, hue: 0.38) { spotify.imageFile = (try? model.images.importData(data))?.fileName ?? "" }
+        _ = add(spotify)
     }
 }

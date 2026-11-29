@@ -21,7 +21,7 @@ extension BoardCanvasView {
 
     /// Die Werkzeuge der Werkzeugleiste links (S-031).
     enum Tool: String, CaseIterable, Identifiable {
-        case text, note, arrow, pen, board, column, link, image
+        case text, note, arrow, pen, board, column, link, image, audio
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -33,6 +33,7 @@ extension BoardCanvasView {
             case .column: "Spalte"
             case .link: "Link"
             case .image: "Bild"
+            case .audio: "Audio"
             }
         }
         var symbol: String {
@@ -45,6 +46,7 @@ extension BoardCanvasView {
             case .column: "rectangle.split.1x2"
             case .link: "link"
             case .image: "photo"
+            case .audio: "music.note"
             }
         }
         var help: String {
@@ -57,6 +59,7 @@ extension BoardCanvasView {
             case .column: "Eine Spalte anlegen, die Karten untereinander ordnet (⇧⌘K). Zum Ablegen auf die Fläche ziehen."
             case .link: "Einen Link auf das Board legen (⇧⌘L). Zum Ablegen auf die Fläche ziehen."
             case .image: "Ein Bild auf das Board holen (⇧⌘B). Zum Ablegen auf die Fläche ziehen."
+            case .audio: "Ein Lied oder eine Audiodatei auf das Board holen (⇧⌘T). Zum Ablegen auf die Fläche ziehen."
             }
         }
         /// Farbe des Symbols in der Werkzeugleiste (Phase 10). Text bleibt neutral.
@@ -70,6 +73,7 @@ extension BoardCanvasView {
             case .column: .sage
             case .link: .sky
             case .image: .rose
+            case .audio: .coral
             }
         }
         /// Kennung beim Ziehen aus der Werkzeugleiste.
@@ -315,6 +319,7 @@ extension BoardCanvasView {
         switch card.kind {
         case .board, .shortcut: openBoard(id)
         case .stroke: break
+        case _ where card.isPlayable: toggleMedia(id)
         default: beginEditing(id)
         }
     }
@@ -624,6 +629,8 @@ extension BoardCanvasView {
             if let point { model?.linkSheet = LinkSheetRequest(point: point) } else { model?.askForNewLink() }
         case .image:
             chooseImages(at: point)
+        case .audio:
+            chooseAudio(at: point)
         }
     }
 

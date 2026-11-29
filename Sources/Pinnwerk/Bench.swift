@@ -149,6 +149,21 @@ enum Bench {
                     card.height = 120
                 }
             }
+            // Phase 10c: 25 Linkkarten mit Vorschaubild und 25 Audiokarten.
+            if i % 20 == 7, let last = cards.last(where: { $0.kind == .image }) {
+                card.kind = .link
+                card.linkURL = "https://www.beispiel.de/seite-\(i)"
+                card.linkTitle = "Vorschau \(i)"
+                card.imageFile = last.imageFile
+                card.height = 150
+            } else if i % 20 == 17 {
+                card.kind = .audio
+                card.text = "Lied \(i)"
+                card.artist = "Band"
+                card.duration = 200
+                card.imageFile = cards.last(where: { $0.kind == .image })?.imageFile ?? ""
+                card.height = 84
+            }
             // Phase 10: jede dritte Textkarte ist ein Notizzettel.
             if card.kind == .text && i % 3 == 0 { card.color = CardColor.allCases[i % CardColor.allCases.count].rawValue }
             card.zIndex = i

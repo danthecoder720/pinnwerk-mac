@@ -15,7 +15,7 @@ extension BoardCanvasView: NSMenuItemValidation {
     // MARK: Karten anlegen
 
     /// Legt eine fertige Karte vorne auf das aktuelle Board.
-    private func insert(_ card: Card) {
+    func insertCard(_ card: Card) {
         guard let board, let context = board.modelContext else { return }
         card.zIndex = CardGeometry.frontZ(items)
         context.insert(card)
@@ -33,29 +33,45 @@ extension BoardCanvasView: NSMenuItemValidation {
     @discardableResult
     func createLinkCard(url: URL, title: String = "", at point: CGPoint? = nil, actionName: String = "Link hinzufügen") -> Card? {
         guard board != nil else { return nil }
-        let size = CardGeometry.linkCardSize
+        // Spotify-Links werden gleich eine Spotify-Karte (S-049).
+        let size = SpotifyLink.uri(for: url.absoluteString) != nil ? MediaCardLayout.size : CardGeometry.linkCardSize
         let origin = point ?? CGPoint(x: visibleCenter.x - size.width / 2, y: visibleCenter.y - size.height / 2)
         let card = Card(kind: .link, x: origin.x, y: origin.y, width: size.width, height: size.height)
         card.linkURL = url.absoluteString
         card.linkTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        insert(card)
+        insertCard(card)
         selection = [card.uid]
         updateAccessibility()
         registerCreated([card.uid], name: actionName)
         announce("Link hinzugefügt")
+        // S-047: Vorschau gleich beim Hinzufügen holen, nur für diese eine Adresse.
+        loadPreview(card.uid)
         return card
     }
 
     /// S-019: Adresse und Titel einer Linkkarte ändern (Sheet „Link bearbeiten“).
     func updateLink(_ id: UUID, url: URL, title: String) {
         guard let card = cards[id], card.kind == .link else { return }
+        let changed = card.linkURL != url.absoluteString
+        if changed { model?.player.cardRemoved(id) }
         perform("Link bearbeiten", on: [id]) {
             card.linkURL = url.absoluteString
             card.linkTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
             card.modifiedAt = .now
-            setRect(of: card, to: rect(of: card))
+            var r = rect(of: card)
+            if changed {
+                // Neue Adresse: alte Vorschau und alter Künstler gelten nicht mehr.
+                card.imageFile = ""
+                card.artist = ""
+                card.duration = 0
+                let size = card.spotifyURI != nil ? MediaCardLayout.size : CardGeometry.linkCardSize
+                if !isInColumn(card) { r.size.width = size.width }
+                r.size.height = size.height
+            }
+            setRect(of: card, to: r)
         }
         accessibilityCache = nil
+        if changed { loadPreview(id) }
     }
 
     func editLinkAddress(_ id: UUID) {
@@ -117,7 +133,7 @@ extension BoardCanvasView: NSMenuItemValidation {
             let card = Card(kind: .image, x: origin.x, y: origin.y, width: size.width, height: size.height)
             card.imageFile = item.fileName
             card.text = name
-            insert(card)
+            insertCard(card)
             created.append(card)
         }
         selection = Set(created.map(\.uid))
@@ -169,7 +185,23 @@ extension BoardCanvasView: NSMenuItemValidation {
         let files = (pasteboard.readObjects(forClasses: [NSURL.self],
                                             options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
         if !files.isEmpty {
-            return !(await importImages(files, at: point, actionName: imageName)).isEmpty
+            // Audiodateien werden Audiokarten (S-048), alles andere versucht es als Bild.
+            let sounds = files.filter(AudioStore.isSupportedAudio)
+            let pictures = files.filter { !AudioStore.isSupportedAudio($0) }
+            // Bilder liegen an der Ablagestelle, Audiokarten darunter, damit nichts überdeckt wird.
+            var below = point
+            var added = false
+            if !pictures.isEmpty {
+                let images = await importImages(pictures, at: point, actionName: imageName)
+                if let bottom = images.map({ $0.y + $0.height }).max() {
+                    below = CGPoint(x: point.x, y: bottom + 24 + MediaCardLayout.size.height / 2)
+                }
+                added = !images.isEmpty
+            }
+            if !sounds.isEmpty {
+                added = !(await importAudio(sounds, at: below, actionName: paste ? "Einsetzen" : "Audio hinzufügen")).isEmpty || added
+            }
+            return added
         }
         // 2. Bilddaten (Bildschirmfoto, Bild aus dem Browser oder einer anderen App)
         for type in Self.imageDataTypes {
@@ -184,6 +216,11 @@ extension BoardCanvasView: NSMenuItemValidation {
             return createLinkCard(url: url, title: title, at: linkOrigin, actionName: linkName) != nil
         }
         guard let text = pasteboard.string(forType: .string), !CardGeometry.isEmptyText(text) else { return false }
+        // Die Spotify-App gibt beim Kopieren manchmal „spotify:track:…“ heraus (S-049).
+        if let url = SpotifyLink.webURL(fromURI: text) {
+            return createLinkCard(url: url, at: CGPoint(x: point.x - MediaCardLayout.size.width / 2, y: point.y - MediaCardLayout.size.height / 2),
+                                  actionName: linkName) != nil
+        }
         if let url = LinkAddress.strict(text) {
             return createLinkCard(url: url, title: title, at: linkOrigin, actionName: linkName) != nil
         }
@@ -191,7 +228,7 @@ extension BoardCanvasView: NSMenuItemValidation {
         let card = Card(kind: .text, x: point.x - 110, y: point.y - 30, width: CardGeometry.textCardSize.width, height: 60)
         card.text = text
         card.height = CardEditor.height(for: text, width: card.width) + 2 * CardLayer.textInset.height
-        insert(card)
+        insertCard(card)
         selection = [card.uid]
         updateAccessibility()
         registerCreated([card.uid], name: paste ? "Einsetzen" : "Text hinzufügen")

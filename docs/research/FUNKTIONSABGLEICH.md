@@ -22,9 +22,9 @@ Spalten:
 | Bild freistellen (Hintergrund entfernen) | – | ✓ | mit Apples Vision auf dem Mac, ohne Netzwerk; Original bleibt (Phase 13) |
 | Auf Bildern zeichnen, Skizzenkarte, frei auf der Fläche zeichnen | – | ✓ | Stifte (Fineliner, Marker, Leuchtstift, Radierer) auf der Fläche (Phase 10); auf Bildern zeichnen (Phase 13) |
 | Linkkarten mit Titel und Adresse | ✓ ohne Vorschau | ✓ | bleibt |
-| Linkvorschau (Bild und Beschreibung aus dem Netz) | – | ⚠ | nur nach deiner Zustimmung, siehe Entscheidung E1 |
-| Eingebettete Videos, Musik, Karten (YouTube, Spotify, Google Maps …) | – | ⚠ | siehe E1; ohne Netzwerk: Linkkarte mit passendem Symbol, öffnet im Browser |
-| Dateien (PDF, Audio, Video, Office …) | – | ✓ | Dateikarte mit Vorschaubild (Quick Look), Audio und Video lokal abspielbar (Phase 13) |
+| Linkvorschau (Bild und Beschreibung aus dem Netz) | ✓ | ✓ | Phase 10c: automatisch beim Hinzufügen, über LinkPresentation (E1 neu) |
+| Eingebettete Videos, Musik, Karten (YouTube, Spotify, Google Maps …) | ◐ | ⚠ | Phase 10c: Spotify-Karte steuert die Spotify-App; Videos und Karten weiter als Linkkarte |
+| Dateien (PDF, Audio, Video, Office …) | ◐ | ✓ | Audio seit Phase 10c (Audiokarte); PDF, Video, Office als Dateikarte in Phase 13 |
 | To-do-Listen mit Abhaken | – | ✓ | Aufgabenkarte (Phase 11) |
 | Fälligkeitsdatum mit Erinnerung | – | ✓ | Mitteilung von macOS, fragt erst beim ersten Datum nach Erlaubnis (Phase 11) |
 | Farbfelder (HEX/RGB/HSL, Farbwähler, Pipette aus einem Bild) | – | ✓ | Farbkarte; Pipette mit dem Farbwähler von macOS (Phase 11) |
@@ -95,6 +95,7 @@ Schema mit Migration und einen Test, dass eine Datenbank aus Version 1 ohne Verl
 ## Entschieden am 29.11.2026
 
 - **E1:** Linkvorschau nur auf Knopfdruck je Linkkarte. Keine eingebetteten Player.
+  **Neu am 29.11.2026 (Phase 10c):** Die Vorschau lädt automatisch beim Hinzufügen, nur für diese eine Adresse. Spotify-Karten steuern die Spotify-App; weiter kein eingebetteter Player.
 - **E2:** Phasen 9 bis 14 wie vorgeschlagen.
 - **Layout:** nah an Milanote (siehe unten). Symbole, Farben und Wörter bleiben eigene.
 

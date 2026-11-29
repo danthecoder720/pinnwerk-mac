@@ -29,6 +29,10 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
     /// Ab Schema 4 (Phase 10b): Stift und Punkte eines Strichs.
     public var pen: String = ""
     public var ink: Data = Data()
+    /// Ab Schema 5 (Phase 10c): Audiodatei, Dauer, Künstler.
+    public var mediaFile: String = ""
+    public var duration: Double = 0
+    public var artist: String = ""
 
     public init(_ card: Card) {
         uid = card.uid
@@ -55,6 +59,9 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         toCard = card.toCard
         pen = card.pen
         ink = card.ink
+        mediaFile = card.mediaFile
+        duration = card.duration
+        artist = card.artist
     }
 
     /// Liest auch Karten aus Sicherungen und der Zwischenablage von Version 1, ohne die neuen Felder.
@@ -84,6 +91,9 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         toCard = try c.decodeIfPresent(UUID.self, forKey: .toCard)
         pen = try c.decodeIfPresent(String.self, forKey: .pen) ?? ""
         ink = try c.decodeIfPresent(Data.self, forKey: .ink) ?? Data()
+        mediaFile = try c.decodeIfPresent(String.self, forKey: .mediaFile) ?? ""
+        duration = try c.decodeIfPresent(Double.self, forKey: .duration) ?? 0
+        artist = try c.decodeIfPresent(String.self, forKey: .artist) ?? ""
     }
 
     public var kind: CardKind { CardKind(rawValue: kindRaw) ?? .text }
@@ -113,6 +123,9 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         if card.toCard != toCard { card.toCard = toCard }
         if card.pen != pen { card.pen = pen }
         if card.ink != ink { card.ink = ink }
+        if card.mediaFile != mediaFile { card.mediaFile = mediaFile }
+        if card.duration != duration { card.duration = duration }
+        if card.artist != artist { card.artist = artist }
     }
 }
 
@@ -202,6 +215,7 @@ public enum CardClipboard {
                 let title = card.linkTitle.trimmingCharacters(in: .whitespacesAndNewlines)
                 return title.isEmpty ? card.linkURL : "\(title)\n\(card.linkURL)"
             case .column, .board: return card.text.isEmpty ? nil : card.text
+            case .audio: return card.artist.isEmpty ? card.text : "\(card.text) – \(card.artist)"
             case .image, .shortcut, .arrow, .stroke: return nil
             }
         }.joined(separator: "\n\n")

@@ -72,10 +72,10 @@ extension AppModel {
             showNotice("Die Sicherung konnte nicht erstellt werden.")
             return false
         }
-        let images = self.images
+        let images = self.images, audio = self.audio
         let ok = await withBusy("Sicherung wird erstellt …") {
             await Task.detached(priority: .userInitiated) {
-                (try? Backup.write(manifest, images: images, to: url)) != nil
+                (try? Backup.write(manifest, images: images, audio: audio, to: url)) != nil
             }.value
         }
         if ok {
@@ -197,11 +197,17 @@ extension AppModel {
                 if case .copying = self?.importPhase { self?.importPhase = .copying(done: done, total: total) }
             }
         }
-        let copied = await Task.detached(priority: .userInitiated) { () -> [String: String]? in
-            try? Backup.copyImages(of: opened, into: images, progress: report, isCancelled: { flag.isCancelled })
+        let audio = self.audio
+        let copied = await Task.detached(priority: .userInitiated) { () -> ([String: String], [String: String])? in
+            guard let imageMap = try? Backup.copyImages(of: opened, into: images, progress: report, isCancelled: { flag.isCancelled }) else { return nil }
+            guard let sounds = try? Backup.copyAudio(of: opened, into: audio, isCancelled: { flag.isCancelled }) else {
+                Backup.removeCopies(imageMap, from: images)
+                return nil
+            }
+            return (imageMap, sounds)
         }.value
         watcher.cancel()
-        guard let mapping = copied else {
+        guard let (mapping, audioMapping) = copied else {
             importPhase = .choosing
             if importCancelled { finishImportSheet(opened) }
             return false
@@ -210,9 +216,10 @@ extension AppModel {
         canvas?.show(nil)
         let result: Backup.Result
         do {
-            result = try Backup.apply(opened.manifest, imageMapping: mapping, mode: mode, in: container.mainContext)
+            result = try Backup.apply(opened.manifest, imageMapping: mapping, audioMapping: audioMapping, mode: mode, in: container.mainContext)
         } catch {
             Backup.removeCopies(mapping, from: images)
+            for name in audioMapping.values { try? FileManager.default.removeItem(at: audio.fileURL(name)) }
             finishImportSheet(opened)
             selectedBoard = topBoards().first?.uid
             showNotice("Die Sicherung konnte nicht eingelesen werden. Es wurde nichts verändert.")
@@ -240,9 +247,9 @@ extension AppModel {
     /// Sicherung ohne Hinweis, für den Stand vor „Ersetzen“.
     private func exportSilently(to url: URL) async -> Bool {
         guard let manifest = try? Backup.manifest(from: container.mainContext) else { return false }
-        let images = self.images
+        let images = self.images, audio = self.audio
         return await Task.detached(priority: .userInitiated) {
-            (try? Backup.write(manifest, images: images, to: url)) != nil
+            (try? Backup.write(manifest, images: images, audio: audio, to: url)) != nil
         }.value
     }
 }

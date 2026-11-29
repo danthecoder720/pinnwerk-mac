@@ -218,6 +218,7 @@ private struct InboxRow: View {
         case .column: "rectangle.split.1x2"
         case .arrow: "arrow.up.right"
         case .stroke: "scribble"
+        case .audio: "music.note"
         }
     }
 
@@ -230,6 +231,7 @@ private struct InboxRow: View {
         case .column: card.text.isEmpty ? "Spalte" : card.text
         case .arrow: "Pfeil"
         case .stroke: "Strich"
+        case .audio: card.text.isEmpty ? "Audio" : card.text
         }
     }
 }

@@ -24,8 +24,10 @@ Cloud-Zwang. Funktionen solcher Apps dürfen vorkommen, ihr Design nicht.
 
 ## Form
 Ein Fenster mit Seitenleiste (Boards) und freier Fläche. macOS 26 oder neuer.
-Daten lokal, funktioniert offline, kein Konto. Die App macht **keinerlei
-Netzwerkzugriffe**, Links öffnen sich im Standardbrowser.
+Daten lokal, funktioniert offline, kein Konto. Einziger Netzwerkzugriff: die
+**Linkvorschau** (Titel und Bild der einen Adresse, die man gerade hinzufügt, über
+LinkPresentation von Apple; nie beim Öffnen eines Boards). Links öffnen sich im Standardbrowser.
+Audiodateien spielt Pinnwerk selbst ab; Spotify-Karten steuern die Spotify-App über Apple Events.
 Läuft nur auf diesem Mac: „Sign to Run Locally“, Installation nach `~/Applications`.
 Bundle-ID `com.danielhengst.pinnwerk`.
 
@@ -50,5 +52,5 @@ eigenen Testdatenbank im Arbeitsspeicher.
 
 ## Nicht in Version 1
 - Unterboards, Aufgabenlisten, Spalten, Verbindungslinien, Suche, Export als PDF oder Bild (später)
-- Netzwerkabrufe, außer der Linkvorschau auf Knopfdruck (ab Phase 15, Entscheidung vom 29.11.2026)
+- Netzwerkabrufe außer der Linkvorschau beim Hinzufügen (Phase 10c, Entscheidung vom 29.11.2026)
 - Konten, Synchronisation, iPhone-App, Bezahlfunktionen, Veröffentlichung

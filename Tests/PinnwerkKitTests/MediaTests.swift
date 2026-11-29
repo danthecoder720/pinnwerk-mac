@@ -216,7 +216,7 @@ func editLinkSeparately() throws {
     #expect(LinkAddress.displayTitle(title: card.linkTitle, address: card.linkURL) == "Züge")
 }
 
-@Test("S-018 Die App enthält keinen Code, der etwas aus dem Netz lädt")
+@Test("S-018, S-047 Nur die Linkvorschau darf ins Netz, und nur über LinkPresentation")
 func noNetworkCode() throws {
     let sources = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -227,9 +227,14 @@ func noNetworkCode() throws {
     let files = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)?
         .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
     #expect(files.count > 10)
+    // Phase 10c: Die Linkvorschau (S-047) holt Titel und Bild über LinkPresentation, nur in
+    // dieser einen Datei. Alles andere bleibt ohne Netzwerk.
+    let previewFile = "LinkPreviewService.swift"
+    #expect(files.contains { $0.lastPathComponent == previewFile })
     for file in files {
         let text = try String(contentsOf: file, encoding: .utf8)
-        for word in forbidden {
+        let allowed: Set<String> = file.lastPathComponent == previewFile ? ["import LinkPresentation", "LPMetadataProvider"] : []
+        for word in forbidden where !allowed.contains(word) {
             #expect(!text.contains(word), "\(file.lastPathComponent) enthält \(word)")
         }
     }

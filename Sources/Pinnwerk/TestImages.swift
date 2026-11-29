@@ -71,3 +71,28 @@ enum TestImages {
         }
     }
 }
+
+/// Erzeugt kurze WAV-Dateien (leiser Sinuston) für Beispieldaten, Selbsttest und Messung.
+/// Nur in /tmp-Läufen benutzt.
+enum TestAudio {
+    static func wavData(seconds: Double, frequency: Double = 440) -> Data {
+        let rate = 8000
+        let samples = Int(Double(rate) * seconds)
+        var data = Data()
+        func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+        func u16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+        data.append(contentsOf: Array("RIFF".utf8)); u32(UInt32(36 + samples * 2))
+        data.append(contentsOf: Array("WAVEfmt ".utf8)); u32(16); u16(1); u16(1); u32(UInt32(rate)); u32(UInt32(rate * 2)); u16(2); u16(16)
+        data.append(contentsOf: Array("data".utf8)); u32(UInt32(samples * 2))
+        for i in 0..<samples {
+            let v = Int16(sin(Double(i) / Double(rate) * 2 * .pi * frequency) * 1500)
+            withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) }
+        }
+        return data
+    }
+
+    @discardableResult
+    static func write(to url: URL, seconds: Double) -> Bool {
+        (try? wavData(seconds: seconds).write(to: url)) != nil
+    }
+}

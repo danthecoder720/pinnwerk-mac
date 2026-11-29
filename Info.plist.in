@@ -16,6 +16,7 @@
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
+<key>NSAppleEventsUsageDescription</key><string>Pinnwerk startet und hält Lieder in der Spotify-App an, wenn du auf einer Spotify-Karte ▶︎ drückst.</string>
 <key>UTExportedTypeDeclarations</key><array><dict>
   <key>UTTypeIdentifier</key><string>com.danielhengst.pinnwerk.backup</string>
   <key>UTTypeDescription</key><string>Pinnwerk-Sicherung</string>

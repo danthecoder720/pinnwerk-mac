@@ -58,6 +58,12 @@ struct PinnwerkCommands: Commands {
             Button("Bild hinzufügen …") { model.canvas?.chooseImages() }
                 .keyboardShortcut("b", modifiers: [.command, .shift])
                 .disabled(!hasBoard)
+            Button("Audio hinzufügen …") { model.canvas?.chooseAudio() }
+                .keyboardShortcut("t", modifiers: [.command, .shift])
+                .disabled(!hasBoard)
+            Button("Abspielen oder anhalten") { model.canvas?.toggleSelectedMedia() }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+                .disabled(!hasSelection)
             Divider()
             Toggle("Pfeile ziehen", isOn: Binding(get: { arrowMode }, set: { model.canvas?.setArrowMode($0) }))
                 .keyboardShortcut("a", modifiers: [.command, .shift])
