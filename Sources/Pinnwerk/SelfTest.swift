@@ -180,7 +180,9 @@ enum SelfTest {
 
         await media(model, canvas)
         await editing(model, canvas)
+        await backup(model, canvas)
         menus()
+        symbols()
 
         // S-003 Board löschen
         let doomed = model.addBoard(rename: false)
@@ -365,6 +367,8 @@ enum SelfTest {
             ("Ablage", "Neues Board", "n", [.command]),
             ("Ablage", "Board umbenennen", "", []),
             ("Ablage", "Board löschen …", "", []),
+            ("Ablage", "Sicherung exportieren …", "e", [.command, .shift]),
+            ("Ablage", "Sicherung importieren …", "i", [.command, .shift]),
             ("Bearbeiten", "Widerrufen", "z", [.command]),
             ("Bearbeiten", "Wiederholen", "z", [.command, .shift]),
             ("Bearbeiten", "Ausschneiden", "x", [.command]),
@@ -383,6 +387,7 @@ enum SelfTest {
             ("Darstellung", "Originalgröße", "0", [.command]),
             ("Darstellung", "Alles zeigen", "9", [.command]),
             ("Darstellung", "Seitenleiste", "s", [.command, .control]),
+            ("Darstellung", "Vollbild", "f", [.command, .control]),
         ]
         var missing: [String] = []
         for (top, title, key, mods) in expected {
@@ -394,6 +399,95 @@ enum SelfTest {
         }
         check("S-025 alle Befehle mit ihren Kürzeln stehen in der Menüleiste, auf Deutsch", missing.isEmpty,
               missing.joined(separator: "; "))
+    }
+
+    /// Jedes SF Symbol, das die App zeigt, gibt es auf diesem macOS (sonst bliebe die Stelle leer).
+    /// Die Liste entsteht aus dem Quellcode: grep nach systemImage/systemName.
+    private static func symbols() {
+        let names = ["exclamationmark.triangle.fill", "info.circle", "link", "link.badge.plus", "note.text.badge.plus",
+                     "photo", "photo.badge.exclamationmark", "photo.badge.plus", "plus", "sidebar.left", "square.on.square"]
+        let missing = names.filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
+        check("alle SF Symbols vorhanden", missing.isEmpty, missing.joined(separator: ", "))
+    }
+
+    // MARK: Sicherung (S-027, S-028)
+
+    private static func backup(_ model: AppModel, _ canvas: BoardCanvasView) async {
+        let context = model.container.mainContext
+        let folder = URL(fileURLWithPath: "/tmp/Pinnwerk-Selbsttest-Sicherung-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        model.saveNow()
+        let originalBoards = model.boards().map(\.uid)
+        let originalNames = model.boards().map(\.name)
+        let cards = { (try? context.fetch(FetchDescriptor<Card>()))?.count ?? 0 }
+        let originalCards = cards()
+        func imagesPresent() -> Int {
+            ((try? context.fetch(FetchDescriptor<Card>())) ?? []).filter { $0.kind == .image && model.images.exists($0.imageFile) }.count
+        }
+        let originalImages = imagesPresent()
+
+        // S-027 exportieren
+        let file = folder.appending(path: Backup.suggestedName())
+        let saved = await model.exportBackup(to: file)
+        check("S-027 Sicherung exportieren schreibt die Datei", saved && FileManager.default.fileExists(atPath: file.path))
+        check("S-027 Hinweis „Sicherung gespeichert“ mit „Im Finder zeigen“",
+              model.notice == "Sicherung gespeichert" && model.noticeReveal == file)
+
+        // S-028 kaputte Datei: abgelehnt, nichts verändert
+        let broken = folder.appending(path: "kaputt.pinnwerk-backup")
+        try? Data("keine Sicherung".utf8).write(to: broken)
+        let none = await model.openBackup(broken)
+        check("S-028 eine kaputte Datei wird mit verständlicher Meldung abgelehnt",
+              none == nil && model.importRequest == nil && model.notice?.hasPrefix("Diese Datei ist keine Pinnwerk-Sicherung") == true
+              && model.boards().map(\.uid) == originalBoards && cards() == originalCards)
+
+        // S-028 Hinzufügen
+        guard let request = await model.openBackup(file) else { return check("S-028 Sicherung öffnen", false) }
+        check("S-028 das Sheet nennt Boards und Karten", model.importRequest?.id == request.id
+              && request.opened.manifest.boards.count == originalBoards.count && request.opened.manifest.cardCount == originalCards,
+              "\(request.opened.manifest.boards.count) Boards, \(request.opened.manifest.cardCount) Karten")
+        let added = await model.performImport(request, mode: .add)
+        check("S-028 „Hinzufügen“ hängt alle Boards an, Vorhandenes bleibt",
+              added && model.boards().count == 2 * originalBoards.count && cards() == 2 * originalCards
+              && Array(model.boards().map(\.uid).prefix(originalBoards.count)) == originalBoards,
+              "\(model.boards().count) Boards, \(cards()) Karten")
+        check("S-028 danach ist das erste eingelesene Board ausgewählt, Sheet zu, Hinweis da",
+              model.selectedBoard == model.boards()[originalBoards.count].uid && model.importRequest == nil
+              && model.notice == "\(originalBoards.count) Boards importiert", model.notice ?? "kein Hinweis")
+        check("S-028 eingelesene Bilder sind als eigene Dateien da", imagesPresent() == 2 * originalImages,
+              "\(imagesPresent()) statt \(2 * originalImages)")
+
+        // S-028 Ersetzen: vorher automatische Sicherung, danach genau der Stand der Datei
+        try? FileManager.default.removeItem(at: Store.automaticBackupsURL)
+        guard let again = await model.openBackup(file) else { return check("S-028 Sicherung erneut öffnen", false) }
+        canvas.undoManager?.registerUndo(withTarget: canvas) { _ in }
+        let replaced = await model.performImport(again, mode: .replace)
+        let safety = (try? FileManager.default.contentsOfDirectory(at: Store.automaticBackupsURL, includingPropertiesForKeys: nil)) ?? []
+        check("S-028 vor „Ersetzen“ legt die App automatisch eine Sicherung an",
+              safety.count == 1 && safety.first?.lastPathComponent.hasPrefix("Vor dem Ersetzen ") == true
+              && model.noticeReveal?.lastPathComponent == safety.first?.lastPathComponent)
+        if let first = safety.first, let opened = try? Backup.open(first) {
+            check("S-028 die automatische Sicherung enthält den Stand vor dem Ersetzen",
+                  opened.manifest.boards.count == 2 * originalBoards.count)
+            opened.discard()
+        }
+        check("S-028 „Ersetzen“ ergibt genau die Boards der Sicherung, mit ihren IDs",
+              replaced && model.boards().map(\.uid) == originalBoards && model.boards().map(\.name) == originalNames
+              && cards() == originalCards, "\(model.boards().count) Boards, \(cards()) Karten")
+        check("S-028 Bilder sind nach „Ersetzen“ da", imagesPresent() == originalImages)
+        _ = await waitFor { canvas.board?.uid == model.selectedBoard }
+        let shown = model.board(model.selectedBoard)?.cards.filter { !$0.isDeleted }.count ?? -1
+        check("S-028 die Fläche zeigt die eingelesenen Karten", canvas.cardCount == shown && canvas.board === model.board(model.selectedBoard),
+              "\(canvas.cardCount) statt \(shown)")
+        check("S-028 nach dem Einlesen ist nichts mehr zu widerrufen", canvas.undoManager?.canUndo == false)
+
+        // Nach einem Neustart (neuer Container auf derselben Datei) ist alles da.
+        if let reopened = try? PinnwerkStore.container(at: Store.url) {
+            let ctx = ModelContext(reopened)
+            let boards = (try? ctx.fetch(FetchDescriptor<Board>(sortBy: [SortDescriptor(\.sortIndex)])))?.map(\.uid) ?? []
+            check("S-028 der eingelesene Stand ist gespeichert", boards == originalBoards)
+        }
     }
 
     // MARK: Auswahl, Widerrufen, Kopieren (S-021 bis S-026)

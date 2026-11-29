@@ -1,6 +1,6 @@
 # Pinnwerk – Leistung (S-014)
 
-Stand: Phase 7, 29.11.2026. Mac mit Apple Silicon, Bildschirm mit 60 Hz, macOS 27.3,
+Stand: Phase 8, 29.11.2026. Mac mit Apple Silicon, Bildschirm mit 60 Hz, macOS 27.3,
 Release-Build.
 
 ## Ergebnis (500 Textkarten, Phase 5)
@@ -35,6 +35,16 @@ schwanken von Lauf zu Lauf).
 Bilder werden im Hintergrund geladen, nur für Karten in Sichtweite und nur so groß,
 wie sie auf dem Bildschirm erscheinen (128 bis 1024 Pixel aus dem Vorschaubild,
 2048 aus dem Original bei starkem Zoom). Karten weit außerhalb geben ihr Bild frei.
+
+## Sicherung (Phase 8, S-027, S-028)
+
+| Messung (500 Karten, davon 100 Fotos 1600 × 1200, je etwa 2 MB) | Wert |
+| --- | --- |
+| Sicherung exportieren | 0,4 s, Datei 198 MB |
+| Sicherung öffnen, Bilder kopieren, einlesen | 8,6 s (meist Vorschaubilder neu berechnen) |
+
+Gemessen mit `PINNWERK_MESSUNG=1 swift test --scratch-path ~/Library/Developer/Pinnwerk/test-build --filter backupTiming`.
+Die Fläche selbst ist in Phase 8 unverändert: 60 Bilder/s, öffnen 127 ms, Speicher 202–212 MB.
 
 ## So wird gemessen
 

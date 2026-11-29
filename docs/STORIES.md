@@ -265,7 +265,7 @@ Depends: S-008
 Acceptance:
 - [unit] Nur http-, https- und mailto-Adressen werden angenommen.
 - [unit] Die App macht dabei keinen einzigen Netzwerkabruf. Ein Test prüft das, und die App-Sandbox hat keine Netzwerk-Berechtigung.
-  Stand Phase 6: Der Test prüft den ganzen Quellcode auf Netzwerk-Funktionen. Die App-Sandbox ist noch nicht eingeschaltet, weil sie den Speicherort der Daten verschiebt. Entscheidung offen für Phase 8.
+  Stand Phase 6: Der Test prüft den ganzen Quellcode auf Netzwerk-Funktionen. Die App-Sandbox ist noch nicht eingeschaltet, weil sie den Speicherort der Daten verschiebt. Entscheidung Phase 8: Die Sandbox bleibt aus. Eingeschaltet würde sie die Datenbank in einen anderen Ordner verlegen (Risiko für vorhandene Daten), und ohne Apple-Entwicklerkonto bringt sie wenig. Dass Pinnwerk nichts aus dem Netz lädt, sichert der Quelltext-Test ab.
 - [snap] Die Karte zeigt Titel, Domain und ein Link-Symbol. Ohne eigenen Titel steht die Domain da.
 UX:
 - Flow: Adresse aus dem Browser ziehen, ⌘V mit einer Adresse in der Zwischenablage, ⇧⌘L, Symbolleiste [🔗+] → Sheet „Neuer Link“ (Adresse vorausgefüllt, wenn bekannt) → ↩ „Hinzufügen“, Esc „Abbrechen“ → Karte erscheint → ⌘Z widerruft
@@ -401,7 +401,8 @@ UX:
 - Flow: Ablage > Sicherung exportieren … (⇧⌘E) → Sichern-Dialog mit Vorschlag „Pinnwerk-Sicherung 2026-11-29.pinnwerk-backup“ → „Sichern“ → Hinweis „Sicherung gespeichert“ mit Knopf „Im Finder zeigen“
 - Surface: Sichern-Dialog des Systems
 - States: dauert es länger als 0,5 s, erscheint ein Fortschrittsbalken in der Symbolleiste: „Sicherung wird erstellt …“
-Status: todo
+Notiz: Apple Archive (gehört zu macOS, keine fremde Bibliothek) mit boards.json (Formatkennung, Version 1) und Images/. Die Datei wird erst daneben geschrieben und dann umbenannt, damit eine halbe Sicherung nie eine alte überschreibt. Messung mit 500 Karten und 100 Fotos: Export 0,4 s, 198 MB. Den Fortschritt zeigt eine Kapsel unten auf der Fläche (wie die Hinweise), nicht die Symbolleiste. Snapshot: sicherung-gespeichert.
+Status: done
 
 ### S-028 Sicherung importieren
 Als Nutzer lese ich eine Sicherung wieder ein und wähle „Ersetzen“ oder „Hinzufügen“.
@@ -416,7 +417,8 @@ UX:
 - Surface: ein einziges Sheet (kurze Aufgabe, nur ein modales Fenster)
 - States: bei „Ersetzen“ erscheint im Sheet „Deine 4 aktuellen Boards werden ersetzt. Pinnwerk legt vorher automatisch eine Sicherung an.“; Fortschritt „Bilder werden importiert … 12 von 40“; Fehler „Diese Datei ist keine Pinnwerk-Sicherung oder sie ist beschädigt. Es wurde nichts verändert.“
 - Words: Titel „Sicherung importieren“, Text „„Pinnwerk-Sicherung 2026-11-29“ enthält 5 Boards mit 312 Karten.“
-Status: todo
+Notiz: Geprüft im Selbsttest (kaputte Datei, Hinzufügen, Ersetzen mit automatischer Sicherung, Neustart) und in Unit-Tests (Zufallsdaten, Text, ZIP, fehlende boards.json, fremdes Format, symbolische Verknüpfung, neuere Version, Abbrechen). Automatische Sicherungen liegen in ~/Library/Application Support/Pinnwerk/Sicherungen und werden nie von selbst gelöscht. Beim Hinzufügen bekommen Boards und Karten neue IDs, bei Ersetzen behalten sie die der Sicherung. Bilder bekommen immer eigene Dateien. Nach dem Import ist die Liste zum Widerrufen leer. Import von 100 Fotos: 8,6 s (Vorschaubilder werden neu berechnet). Snapshots: import-dialog, import-ersetzen.
+Status: done
 
 ### S-029 Eigenes App-Icon
 Als Nutzer erkenne ich Pinnwerk im Dock an einem eigenen Icon.
@@ -425,7 +427,8 @@ Acceptance:
 - [snap] Das Icon ist in Hell, Dunkel und den getönten Darstellungen geprüft (ictool).
 UX:
 - States: Icon in Hell, Dunkel, getönt und mit Klarglas geprüft
-Status: todo
+Notiz: Zwei schräg übereinanderliegende Karten mit einem gelben Pin auf Petrol, eigene Formen, kein SF Symbol. Geprüft in Hell, Dunkel, getönt, Klarglas, 32 und 16 pt: shots/phase8/icon-alle-darstellungen.png.
+Status: done
 
 ### S-030 Installation nach ~/Applications
 Als Nutzer starte ich Pinnwerk aus `~/Applications` wie jede andere App.
@@ -435,7 +438,8 @@ Acceptance:
 - [self] Ein Neustart nach der Installation zeigt alle Daten.
 UX:
 - Flow: `scripts/install.sh` im Terminal → App liegt in ~/Applications → Start über Launchpad oder Spotlight
-Status: todo
+Notiz: scripts/install.sh beendet eine laufende Pinnwerk-App sauber, baut, installiert und startet sie wieder. Die App ist lokal signiert (ad hoc) und trägt keine Quarantäne-Markierung, darum warnt Gatekeeper nicht. Daten bleiben unberührt. Der Neustart-Test im Selbsttest prüft, dass nach Beenden alles da ist.
+Status: done
 
 ---
 

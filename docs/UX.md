@@ -108,7 +108,7 @@ Hinweis: Im deutschen macOS heißt ⌘V „Einsetzen“. Deshalb gibt es kein Me
 - Erhöhter Kontrast: Kartenränder werden kräftiger, das Punktraster dunkler.
 - Mindestschriftgröße 11 pt. Kartentext 13 pt bei 100 %, er wird mit der Fläche gezoomt.
 
-## 8. Abweichungen im Stand nach Phase 7
+## 8. Abweichungen im Stand nach Phase 8
 
 - **⌘⌫ und ↩ sind keine Menükürzel.** Ein Menükürzel greift auch, während man in
   einem Textfeld tippt. Darum löscht ⌘⌫ ein Board nur, wenn die Seitenleiste den
@@ -130,4 +130,9 @@ Hinweis: Im deutschen macOS heißt ⌘V „Einsetzen“. Deshalb gibt es kein Me
 - **Auswahl ohne Fokus ist grau.** Hat die Fläche den Tastaturfokus, sind Rahmen und Griff
   der ausgewählten Karten in Akzentfarbe, sonst grau (wie ausgewählte Zeilen in Listen).
 - **Widerrufen gilt bis zum Beenden.** Nach einem Neustart ist die Liste der Schritte leer.
-- **Kommt in Phase 8:** Sicherung exportieren und importieren (mit dem Bilder-Ordner).
+- **Fortschritt beim Sichern** erscheint als Kapsel unten auf der Fläche, an derselben Stelle
+  wie die Hinweise, nicht in der Symbolleiste.
+- **Fehler beim Öffnen einer Sicherung** erscheinen als Hinweis unten auf der Fläche, weil das
+  Sheet erst nach erfolgreicher Prüfung aufgeht.
+- **Bilder, die in einer Sicherung fehlen**, nennt das Sheet in einer eigenen Zeile.
+- **Nach dem Import ist nichts mehr zu widerrufen.** Bei „Ersetzen“ schützt die automatische Sicherung.

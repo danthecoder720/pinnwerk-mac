@@ -34,9 +34,11 @@ Phasen: 0 Werkzeuge · 1 Brief · 2 Stories · 3 UX · 4 Gerüst · 5 Fläche, T
 
 ## Build and check
 
+- Install for daily use: `scripts/install.sh` (quits a running Pinnwerk, builds, installs, restarts).
 - Build and install: `./build.sh`. Add `--open` to restart the app with the new build. The build shows warnings; fix them.
 - Unit tests: `swift test --scratch-path ~/Library/Developer/Pinnwerk/test-build`.
-- Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest.swift`.
+- Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest.swift`. Keep other apps from taking focus while it runs: the typing checks need the test window to be key.
+- Backup timing (slow, about a minute): `PINNWERK_MESSUNG=1 swift test --scratch-path ~/Library/Developer/Pinnwerk/test-build --filter backupTiming`.
 - After every UI change, take snapshots with sample data and look at them: `tools/snap.sh`.
   It writes `/tmp/Pinnwerk-shots/<page>-light.png` and `-dark.png` for every `SnapshotPage` in `Snapshot.swift`, then quits. `APP_SNAPSHOT_PAGES=board-karten,board-leer tools/snap.sh` limits the pages.
   For a panel, sheet, or popover, add a `SnapshotPage` case that opens it.

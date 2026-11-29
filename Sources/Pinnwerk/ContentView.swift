@@ -12,6 +12,7 @@ struct ContentView: View {
             Sidebar(boards: boards)
         } detail: {
             detail
+                .overlay(alignment: .bottom) { NoticeView() }
         }
         .alert(deleteTitle, isPresented: deleteBinding, presenting: model.board(model.boardToDelete)) { board in
             Button("Löschen", role: .destructive) { model.deleteBoard(board) }
@@ -22,6 +23,10 @@ struct ContentView: View {
         }
         .sheet(item: $model.linkSheet) { request in
             LinkSheet(request: request)
+        }
+        .sheet(item: $model.importRequest) { request in
+            ImportSheet(request: request)
+                .interactiveDismissDisabled()
         }
         .task {
             SeedData.insertIfRequested(into: model)
@@ -40,7 +45,6 @@ struct ContentView: View {
                 .overlay {
                     if board.cards.isEmpty { EmptyBoardHint() }
                 }
-                .overlay(alignment: .bottom) { NoticeView() }
                 .navigationTitle(board.name)
                 .toolbar { BoardToolbar() }
                 .ignoresSafeArea(edges: .top)

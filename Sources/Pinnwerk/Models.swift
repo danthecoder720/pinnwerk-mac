@@ -20,6 +20,15 @@ final class AppModel {
     var linkSheet: LinkSheetRequest?
     /// Kurzer Hinweis unten auf der Fläche, z. B. „Diese Datei ist kein unterstütztes Bild.“
     var notice: String?
+    /// Datei, die der Hinweis mit „Im Finder zeigen“ anbietet (z. B. die gespeicherte Sicherung).
+    var noticeReveal: URL?
+    /// Laufende Arbeit, die länger dauert, z. B. „Sicherung wird erstellt …“ (S-027).
+    var busy: String?
+    @ObservationIgnored var busyToken: UUID?
+    /// Offenes Sheet „Sicherung importieren“ und sein Fortschritt (S-028).
+    var importRequest: ImportRequest?
+    var importPhase: ImportPhase?
+    @ObservationIgnored var importCancelled = false
 
     /// Der Bilder-Ordner neben der Datenbank (S-015).
     @ObservationIgnored let images = ImageStore(directory: Store.imagesURL)
@@ -160,7 +169,8 @@ struct LinkSheetRequest: Identifiable {
 }
 
 extension AppModel {
-    func showNotice(_ text: String) {
+    func showNotice(_ text: String, reveal: URL? = nil) {
+        noticeReveal = reveal
         notice = text
         if let canvas { canvas.announce(text) }
     }

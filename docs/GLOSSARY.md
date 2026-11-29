@@ -25,6 +25,7 @@ verwendet Pinnwerk Apples deutsche Standardwörter.
 | Auswahlrahmen | Rechteck, das man auf freier Fläche aufzieht, um Karten auszuwählen | Lasso, Gummiband |
 | Griff | Ecke unten rechts an einer ausgewählten Karte zum Ändern der Größe | Anfasser, Handle |
 | Sicherung | Eine `.pinnwerk-backup`-Datei mit allen Boards und Bildern | Backup, Export-Datei, Archiv |
+| Automatische Sicherung | Sicherung, die Pinnwerk vor „Ersetzen“ selbst im Ordner „Sicherungen“ anlegt | Wiederherstellungspunkt |
 | Hinweis | Kurze Meldung unten auf der Fläche, verschwindet nach 4 Sekunden | Toast, Banner, Popup |
 
 ## Aktionen

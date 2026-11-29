@@ -78,7 +78,9 @@ final class BoardCanvasView: NSView {
 
     /// Zeigt `board`. Speichert vorher den Ausschnitt des bisherigen Boards (S-007).
     func show(_ board: Board?) {
-        guard board?.uid != self.board?.uid else { return }
+        // Gleiches Objekt: nichts zu tun. Nach „Ersetzen“ beim Import kann ein neues Board
+        // dieselbe uid haben wie das alte, darum zählt hier das Objekt, nicht die uid.
+        guard board !== self.board else { return }
         endEditing()
         storeViewport()
         self.board = board

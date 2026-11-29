@@ -6,10 +6,10 @@ set -u
 app=~/Applications/Pinnwerk.app/Contents/MacOS/Pinnwerk
 rm -rf ~/Library/Saved\ Application\ State/com.danielhengst.pinnwerk.savedState
 store=/tmp/Pinnwerk-self.store
-rm -f $store $store-shm $store-wal; rm -rf $store-Images
+rm -f $store $store-shm $store-wal; rm -rf $store-Images $store-Sicherungen
 APP_STORE=$store $app --selftest || exit 1
 store=/tmp/Pinnwerk-persist.store
-rm -f $store $store-shm $store-wal; rm -rf $store-Images
+rm -f $store $store-shm $store-wal; rm -rf $store-Images $store-Sicherungen
 APP_STORE=$store $app --selftest-persist-write || exit 1
 APP_STORE=$store $app --selftest-persist-read || exit 1
 echo "SELFTEST ALLE LÄUFE BESTANDEN"

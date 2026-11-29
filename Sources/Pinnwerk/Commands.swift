@@ -20,6 +20,12 @@ struct PinnwerkCommands: Commands {
                 .disabled(!hasBoard)
             Button("Board löschen …") { model.askToDelete(model.selectedBoard) }
                 .disabled(!hasBoard)
+            Divider()
+            Button("Sicherung exportieren …") { model.chooseBackupDestination() }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .disabled(!hasBoard)
+            Button("Sicherung importieren …") { model.chooseBackupToImport() }
+                .keyboardShortcut("i", modifiers: [.command, .shift])
         }
         // Bearbeiten: Widerrufen, Wiederholen, Ausschneiden, Kopieren, Einsetzen, Löschen und
         // Alles auswählen liefert das System; sie gehen über die Fläche (undo:, cut:, copy: …).

@@ -65,22 +65,43 @@ struct LinkSheet: View {
     }
 }
 
-/// Kurzer Hinweis unten auf der Fläche. Verschwindet nach vier Sekunden von selbst.
+/// Kurzer Hinweis unten auf der Fläche. Verschwindet nach vier Sekunden von selbst,
+/// mit Knopf „Im Finder zeigen“ nach acht. Darüber steht laufende Arbeit mit Fortschrittsanzeige.
 struct NoticeView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let notice = model.notice {
-            Label(notice, systemImage: "info.circle")
+        VStack(spacing: Space.sm) {
+            if let busy = model.busy {
+                HStack(spacing: Space.sm) {
+                    ProgressView().controlSize(.small)
+                    Text(busy)
+                }
                 .padding(.horizontal, Space.lg)
                 .padding(.vertical, Space.sm)
                 .glassEffect(.regular, in: .capsule)
-                .padding(.bottom, Space.xl)
-                .transition(.opacity)
-                .task(id: notice) {
-                    try? await Task.sleep(for: .seconds(4))
-                    if model.notice == notice { model.notice = nil }
+                .accessibilityElement(children: .combine)
+            }
+            if let notice = model.notice {
+                HStack(spacing: Space.md) {
+                    Label(notice, systemImage: "info.circle")
+                    if let url = model.noticeReveal {
+                        Button("Im Finder zeigen") {
+                            NSWorkspace.shared.activateFileViewerSelecting([url])
+                        }
+                        .buttonStyle(.link)
+                    }
                 }
+                .padding(.horizontal, Space.lg)
+                .padding(.vertical, Space.sm)
+                .glassEffect(.regular, in: .capsule)
+                .task(id: notice) {
+                    try? await Task.sleep(for: .seconds(model.noticeReveal == nil ? 4 : 8))
+                    if model.notice == notice { model.notice = nil; model.noticeReveal = nil }
+                }
+            }
         }
+        .padding(.bottom, Space.xl)
+        .transition(.opacity)
     }
 }

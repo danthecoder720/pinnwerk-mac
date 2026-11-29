@@ -130,6 +130,9 @@ enum SnapshotPage: String, CaseIterable {
     case hinweis = "hinweis"
     case auswahlMehrere = "auswahl-mehrere"
     case auswahlInaktiv = "auswahl-inaktiv"
+    case importDialog = "import-dialog"
+    case importErsetzen = "import-ersetzen"
+    case sicherungGespeichert = "sicherung-gespeichert"
 
     func prepare(_ model: AppModel) {
         let boards = model.boards()
@@ -184,7 +187,26 @@ enum SnapshotPage: String, CaseIterable {
             canvas?.show(main)
             if let card = firstCard { canvas?.select([card.uid]) }
             canvas?.window?.makeFirstResponder(nil)
+        case .importDialog:
+            openSampleBackup(model, mode: .add)
+        case .importErsetzen:
+            openSampleBackup(model, mode: .replace)
+        case .sicherungGespeichert:
+            model.showNotice("Sicherung gespeichert", reveal: URL(fileURLWithPath: "/tmp"))
         }
+    }
+
+    /// Eine echte Sicherung der Beispieldaten, geöffnet wie beim Import.
+    private func openSampleBackup(_ model: AppModel, mode: Backup.Mode) {
+        let file = URL(fileURLWithPath: "/tmp/Pinnwerk-Snapshot-\(UUID().uuidString)/Pinnwerk-Sicherung 2026-11-29.pinnwerk-backup")
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard let manifest = try? Backup.manifest(from: model.container.mainContext),
+              (try? Backup.write(manifest, images: model.images, to: file)) != nil,
+              let opened = try? Backup.open(file) else { return }
+        try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+        model.importPhase = .choosing
+        model.importRequest = ImportRequest(opened: opened, name: "Pinnwerk-Sicherung 2026-11-29",
+                                            currentBoards: model.boards().count, startMode: mode)
     }
 
     private func focus(_ canvas: BoardCanvasView?) {
@@ -200,6 +222,10 @@ enum SnapshotPage: String, CaseIterable {
         model.boardToDelete = nil
         model.linkSheet = nil
         model.notice = nil
+        model.noticeReveal = nil
+        model.importRequest?.opened.discard()
+        model.importRequest = nil
+        model.importPhase = nil
         if self == .boardZoom25, let canvas = model.canvas, let board = canvas.board {
             canvas.setViewport(Viewport(centerX: SeedData.mainCenter.x, centerY: SeedData.mainCenter.y, zoom: 1))
             _ = board
