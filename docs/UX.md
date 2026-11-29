@@ -108,7 +108,7 @@ Hinweis: Im deutschen macOS heißt ⌘V „Einsetzen“. Deshalb gibt es kein Me
 - Erhöhter Kontrast: Kartenränder werden kräftiger, das Punktraster dunkler.
 - Mindestschriftgröße 11 pt. Kartentext 13 pt bei 100 %, er wird mit der Fläche gezoomt.
 
-## 8. Abweichungen im Stand nach Phase 6
+## 8. Abweichungen im Stand nach Phase 7
 
 - **⌘⌫ und ↩ sind keine Menükürzel.** Ein Menükürzel greift auch, während man in
   einem Textfeld tippt. Darum löscht ⌘⌫ ein Board nur, wenn die Seitenleiste den
@@ -125,7 +125,9 @@ Hinweis: Im deutschen macOS heißt ⌘V „Einsetzen“. Deshalb gibt es kein Me
 - **Bildkarten behalten beim Ändern der Größe ihr Seitenverhältnis.**
 - **Bilder gelöschter Karten** kommen beim nächsten Start in den Papierkorb des Macs
   (zurückholbar), nicht sofort. So kann ⌘Z in Phase 7 sie zurückbringen.
-- **Kommt in Phase 7:** ⌘Z für „Bild hinzufügen“, „Einsetzen“ und neue Links.
-- **Kommt in Phase 7:** Auswahlrahmen, ⌥-Pfeiltasten zur nächsten Karte,
-  „Alles auswählen“, Widerrufen, Kopieren.
+- **Menü „Karte“ steht zwischen „Darstellung“ und „Fenster“**, nicht vor „Darstellung“.
+  SwiftUI ordnet eigene Menüs so ein.
+- **Auswahl ohne Fokus ist grau.** Hat die Fläche den Tastaturfokus, sind Rahmen und Griff
+  der ausgewählten Karten in Akzentfarbe, sonst grau (wie ausgewählte Zeilen in Listen).
+- **Widerrufen gilt bis zum Beenden.** Nach einem Neustart ist die Liste der Schritte leer.
 - **Kommt in Phase 8:** Sicherung exportieren und importieren (mit dem Bilder-Ordner).

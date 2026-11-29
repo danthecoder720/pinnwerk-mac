@@ -22,10 +22,16 @@ final class BoardCanvasView: NSView {
     private var editor: CardEditor?
 
     private enum Drag {
-        case move(ids: [UUID], start: CGPoint, original: [UUID: CGRect], moved: Bool)
-        case resize(id: UUID, original: CGRect)
+        case move(ids: [UUID], start: CGPoint, original: [UUID: CGRect], before: [UUID: CardSnapshot?], moved: Bool)
+        case resize(id: UUID, original: CGRect, before: [UUID: CardSnapshot?])
         case pan(last: CGPoint)
+        /// S-021: Auswahlrahmen von `start` (Flächenpunkt); `base` bleibt mit ⇧/⌘ ausgewählt.
+        case marquee(start: CGPoint, base: Set<UUID>)
     }
+    /// Der Auswahlrahmen, halbtransparent in der Akzentfarbe.
+    private let marqueeLayer = CAShapeLayer()
+    /// Zustand der Karte vor dem Bearbeiten, für einen einzigen Widerrufen-Schritt (S-022).
+    private var editBefore: [UUID: CardSnapshot?]?
     private var drag: Drag?
     private var spaceHeld = false
     /// Öffnet Links im Standardbrowser. Der Selbsttest ersetzt das, damit kein Browser aufgeht.
@@ -56,6 +62,11 @@ final class BoardCanvasView: NSView {
         dropHighlight.isHidden = true
         dropHighlight.actions = ["hidden": NSNull(), "path": NSNull(), "strokeColor": NSNull()]
         layer?.addSublayer(dropHighlight)
+        marqueeLayer.lineWidth = 1
+        marqueeLayer.isHidden = true
+        marqueeLayer.zPosition = 1_000_000
+        marqueeLayer.actions = ["hidden": NSNull(), "path": NSNull(), "fillColor": NSNull(), "strokeColor": NSNull()]
+        layer?.addSublayer(marqueeLayer)
         registerForDraggedTypes([.fileURL, .URL, .png, .tiff, .string, Self.jpegType, Self.heicType])
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
@@ -80,7 +91,9 @@ final class BoardCanvasView: NSView {
         culledAt = nil
         if let board {
             viewport = Viewport(centerX: board.viewportX, centerY: board.viewportY, zoom: board.zoom)
-            for card in board.cards.sorted(by: { $0.zIndex < $1.zIndex }) { addLayer(for: card) }
+            // Gelöschte Karten bleiben bis zum Speichern in der Liste des Boards; sie gehören nicht auf die Fläche.
+            let live = board.cards.filter { !$0.isDeleted && $0.modelContext != nil }
+            for card in live.sorted(by: { $0.zIndex < $1.zIndex }) { addLayer(for: card) }
         }
         applyViewport(settled: true)
         cullIfNeeded(force: true)
@@ -91,11 +104,12 @@ final class BoardCanvasView: NSView {
     /// Lädt die Karten neu, wenn sich das Datenmodell von außen geändert hat.
     func reloadCards() {
         guard let board else { return }
-        let current = Set(board.cards.map(\.uid))
+        let live = board.cards.filter { !$0.isDeleted && $0.modelContext != nil }
+        let current = Set(live.map(\.uid))
         for id in layers.keys where !current.contains(id) { removeLayer(id) }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for card in board.cards.sorted(by: { $0.zIndex < $1.zIndex }) {
+        for card in live.sorted(by: { $0.zIndex < $1.zIndex }) {
             if layers[card.uid] == nil { addLayer(for: card) } else { refresh(card) }
         }
         CATransaction.commit()
@@ -316,7 +330,17 @@ final class BoardCanvasView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         viewDidChangeEffectiveAppearance()
+        keyObservers.forEach(NotificationCenter.default.removeObserver)
+        keyObservers = []
+        guard let window else { return }
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+            keyObservers.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.updateSelectionActive() }
+            })
+        }
+        updateSelectionActive()
     }
+    private var keyObservers: [any NSObjectProtocol] = []
 
     func zoom(by factor: Double, around point: CGPoint) {
         var v = viewport
@@ -392,16 +416,20 @@ final class BoardCanvasView: NSView {
             if let hit { beginEditing(hit) } else { createTextCard(at: p) }
             return
         }
+        let adding = event.modifierFlags.contains(.shift) || event.modifierFlags.contains(.command)
         guard let hit else {
-            selection = []
+            // S-021: Ziehen auf freier Fläche zieht einen Auswahlrahmen auf.
+            let base = adding ? selection : []
+            selection = base
+            drag = .marquee(start: p, base: base)
             return
         }
         if selection.count == 1, selection.contains(hit), let card = cards[hit],
            CardGeometry.isOnHandle(p, of: rect(of: card), zoom: viewport.zoom) {
-            drag = .resize(id: hit, original: rect(of: card))
+            drag = .resize(id: hit, original: rect(of: card), before: snapshot([hit]))
             return
         }
-        if event.modifierFlags.contains(.shift) || event.modifierFlags.contains(.command) {
+        if adding {
             if selection.contains(hit) { selection.remove(hit) } else { selection.insert(hit) }
             if !selection.contains(hit) { return }
         } else if !selection.contains(hit) {
@@ -410,7 +438,7 @@ final class BoardCanvasView: NSView {
         let ids = Array(selection)
         var original: [UUID: CGRect] = [:]
         for id in ids { if let c = cards[id] { original[id] = rect(of: c) } }
-        drag = .move(ids: ids, start: p, original: original, moved: false)
+        drag = .move(ids: ids, start: p, original: original, before: snapshot(ids), moved: false)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -422,7 +450,12 @@ final class BoardCanvasView: NSView {
             v.pan(byViewDelta: Double(now.x - last.x), Double(now.y - last.y))
             setViewport(v)
             self.drag = .pan(last: now)
-        case .move(let ids, let start, let original, let moved):
+        case .marquee(let start, let base):
+            let p = canvasPoint(event)
+            let r = CGRect(x: start.x, y: start.y, width: p.x - start.x, height: p.y - start.y).standardized
+            selection = base.union(CardGeometry.touching(r, in: items))
+            showMarquee(viewport.viewRect(fromCanvas: r, viewSize: bounds.size))
+        case .move(let ids, let start, let original, let before, let moved):
             let p = canvasPoint(event)
             let dx = p.x - start.x, dy = p.y - start.y
             if !moved {
@@ -442,8 +475,8 @@ final class BoardCanvasView: NSView {
                 layers[id]?.update(frame: r.offsetBy(dx: dx, dy: dy))
             }
             CATransaction.commit()
-            self.drag = .move(ids: ids, start: start, original: original, moved: true)
-        case .resize(let id, let original):
+            self.drag = .move(ids: ids, start: start, original: original, before: before, moved: true)
+        case .resize(let id, let original, _):
             guard let card = cards[id] else { return }
             let r = resized(card, original, to: canvasPoint(event))
             CATransaction.begin()
@@ -459,7 +492,10 @@ final class BoardCanvasView: NSView {
         switch drag {
         case .pan:
             if spaceHeld { NSCursor.openHand.set() } else { NSCursor.arrow.set() }
-        case .move(let ids, let start, let original, let moved):
+        case .marquee:
+            showMarquee(nil)
+            if selection.count > 1 { announce("\(selection.count) Karten ausgewählt") }
+        case .move(let ids, let start, let original, let before, let moved):
             guard moved else { return }
             NSCursor.pop()
             let p = canvasPoint(event)
@@ -467,11 +503,28 @@ final class BoardCanvasView: NSView {
                 guard let r = original[id], let card = cards[id] else { continue }
                 setRect(of: card, to: r.offsetBy(dx: p.x - start.x, dy: p.y - start.y))
             }
+            registerStep("Bewegen", before: before, after: snapshot(ids))
             announce("Bewegt")
-        case .resize(let id, let original):
+        case .resize(let id, let original, let before):
             guard let card = cards[id] else { return }
             setRect(of: card, to: resized(card, original, to: canvasPoint(event)))
+            registerStep("Größe ändern", before: before, after: snapshot([id]))
         }
+    }
+
+    private func showMarquee(_ rect: CGRect?) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if let rect {
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                marqueeLayer.fillColor = NSColor.controlAccentColor.withAlphaComponent(0.12).cgColor
+                marqueeLayer.strokeColor = NSColor.controlAccentColor.withAlphaComponent(0.8).cgColor
+            }
+            marqueeLayer.frame = bounds
+            marqueeLayer.path = CGPath(rect: rect.insetBy(dx: 0.5, dy: 0.5), transform: nil)
+        }
+        marqueeLayer.isHidden = rect == nil
+        CATransaction.commit()
     }
 
     /// Bildkarten behalten beim Ändern der Größe ihr Seitenverhältnis.
@@ -509,6 +562,10 @@ final class BoardCanvasView: NSView {
                 item.isEnabled = model?.images.exists(card.imageFile) ?? false
             }
             menu.addItem(.separator())
+            menu.addItem(withTitle: "Ausschneiden", action: #selector(cut(_:)), keyEquivalent: "")
+            menu.addItem(withTitle: "Kopieren", action: #selector(copy(_:)), keyEquivalent: "")
+            menu.addItem(withTitle: "Duplizieren", action: #selector(duplicate(_:)), keyEquivalent: "")
+            menu.addItem(.separator())
             menu.addItem(withTitle: "Löschen", action: #selector(delete(_:)), keyEquivalent: "")
         } else {
             let value = NSValue(point: p)
@@ -523,6 +580,8 @@ final class BoardCanvasView: NSView {
             menu.autoenablesItems = false
             paste.isEnabled = canInsert(from: .general)
             menu.addItem(.separator())
+            let all = menu.addItem(withTitle: "Alles auswählen", action: #selector(selectAll(_:)), keyEquivalent: "")
+            all.isEnabled = !cards.isEmpty
             menu.addItem(withTitle: "Alles zeigen", action: #selector(zoomToFitMenu(_:)), keyEquivalent: "")
         }
         for item in menu.items { item.target = self }
@@ -575,6 +634,8 @@ final class BoardCanvasView: NSView {
             if selection.count == 1, let id = selection.first { beginEditing(id) }
         case 53: // Esc
             selection = []
+        case 48: // Tab: zur Seitenleiste und zurück (S-026)
+            if flags.contains(.shift) { window?.selectPreviousKeyView(self) } else { window?.selectNextKeyView(self) }
         case 51, 117: // Löschtaste, Entf
             deleteSelection()
         case 123, 124, 125, 126:
@@ -592,7 +653,14 @@ final class BoardCanvasView: NSView {
             } else if flags.contains(.option) && flags.contains(.shift) {
                 resizeSelection(dw: dir.0 * 10, dh: dir.1 * 10)
             } else if flags.contains(.option) {
-                interpretKeyEvents([event])  // ⌥-Pfeile: nächste Karte wählen (Phase 7, S-026)
+                // S-026: ⌥-Pfeile wählen die nächste Karte in dieser Richtung.
+                let direction: CardGeometry.Direction = switch event.keyCode {
+                case 123: .left
+                case 124: .right
+                case 125: .down
+                default: .up
+                }
+                selectNearest(direction)
             } else {
                 let step = flags.contains(.shift) ? 10.0 : 1.0
                 moveSelection(dx: dir.0 * step, dy: dir.1 * step)
@@ -613,7 +681,21 @@ final class BoardCanvasView: NSView {
 
     override func resignFirstResponder() -> Bool {
         spaceHeld = false
-        return super.resignFirstResponder()
+        let ok = super.resignFirstResponder()
+        if ok { DispatchQueue.main.async { [weak self] in self?.updateSelectionActive() } }
+        return ok
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        let ok = super.becomeFirstResponder()
+        // S-026: Mit Tab auf die Fläche gekommen und nichts ausgewählt: erste Karte in Leserichtung.
+        if ok, selection.isEmpty, let event = NSApp.currentEvent, event.type == .keyDown, event.keyCode == 48,
+           let first = CardGeometry.readingOrder(items).first {
+            selection = [first]
+            reveal([first])
+        }
+        if ok { DispatchQueue.main.async { [weak self] in self?.updateSelectionActive() } }
+        return ok
     }
 
     @objc func delete(_ sender: Any?) { deleteSelection() }
@@ -634,6 +716,8 @@ final class BoardCanvasView: NSView {
         addLayer(for: card)
         selection = [card.uid]
         model?.scheduleSave()
+        // Anlegen und erstes Tippen sind zusammen ein Schritt „Neue Textkarte“.
+        editBefore = absent([card.uid])
         beginEditing(card.uid)
         updateAccessibility()
         return card
@@ -657,10 +741,16 @@ final class BoardCanvasView: NSView {
     }
 
     func moveSelection(dx: Double, dy: Double) {
-        for id in selection { if let c = cards[id] { setRect(of: c, to: rect(of: c).offsetBy(dx: dx, dy: dy)) } }
+        perform("Bewegen", on: selection) {
+            for id in selection { if let c = cards[id] { setRect(of: c, to: rect(of: c).offsetBy(dx: dx, dy: dy)) } }
+        }
     }
 
     func resizeSelection(dw: Double, dh: Double) {
+        perform("Größe ändern", on: selection) { resizeSelectionNow(dw: dw, dh: dh) }
+    }
+
+    private func resizeSelectionNow(dw: Double, dh: Double) {
         for id in selection {
             guard let c = cards[id] else { continue }
             // Erst begrenzen, dann CGRect bauen: CGRect macht aus negativer Breite eine positive.
@@ -675,10 +765,12 @@ final class BoardCanvasView: NSView {
         }
     }
 
-    /// S-012: löscht die ausgewählten Karten. (Widerrufen kommt in Phase 7, S-022.)
-    func deleteSelection() {
+    /// S-012: löscht die ausgewählten Karten, als ein Schritt zum Widerrufen (S-022).
+    func deleteSelection(actionName: String = "Löschen") {
         guard let context = board?.modelContext, !selection.isEmpty else { return }
         let ids = selection
+        let before = snapshot(ids)
+        defer { registerStep(actionName, before: before, after: absent(ids)) }
         for id in ids {
             if let card = cards[id] { context.delete(card) }
             removeLayer(id)
@@ -696,7 +788,23 @@ final class BoardCanvasView: NSView {
         for id in old.subtracting(selection) { layers[id]?.isSelected = false }
         for id in selection.subtracting(old) { layers[id]?.isSelected = true }
         CATransaction.commit()
+        for id in selection { layers[id]?.isActive = selectionActive }
         MenuState.shared.update(selectedLink: selectedLink != nil)
+        MenuState.shared.update(hasSelection: !selection.isEmpty)
+    }
+
+    /// Ausgewählte Karten zeigen die Akzentfarbe nur, solange die Fläche den Tastaturfokus
+    /// hat; sonst sind sie grau umrandet, wie eine Auswahl in einer inaktiven Liste (S-026).
+    private(set) var selectionActive = true
+
+    func updateSelectionActive() {
+        let active = window?.isKeyWindow == true && (window?.firstResponder === self || editingID != nil)
+        guard active != selectionActive else { return }
+        selectionActive = active
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for id in selection { layers[id]?.isActive = active }
+        CATransaction.commit()
     }
 
     // MARK: Bearbeiten (S-009)
@@ -706,6 +814,7 @@ final class BoardCanvasView: NSView {
         guard let card = cards[id], card.kind != .image else { return }
         if editingID != nil { endEditing() }
         selection = [id]
+        if editBefore == nil { editBefore = snapshot([id]) }
         editingID = id
         layers[id]?.isEditing = true
         let editor = CardEditor(text: card.kind == .link ? card.linkTitle : card.text) { [weak self] text in self?.textChanged(text) } onEnd: { [weak self] in
@@ -724,6 +833,14 @@ final class BoardCanvasView: NSView {
         self.editor = nil
         editor?.removeFromSuperview()
         layers[id]?.isEditing = false
+        let before = editBefore ?? snapshot([id])
+        editBefore = nil
+        let wasNew = before[id] == .some(nil)
+        let kind = cards[id]?.kind
+        defer {
+            let name = wasNew ? "Neue Textkarte" : kind == .link ? "Titel bearbeiten" : "Bearbeiten"
+            registerStep(name, before: before, after: snapshot([id]))
+        }
         if let card = cards[id] {
             if card.kind == .text, CardGeometry.isEmptyText(card.text) {
                 // S-008: Eine leere Karte verschwindet beim Verlassen wieder.
@@ -814,7 +931,7 @@ final class BoardCanvasView: NSView {
                 },
             ])
             element.setAccessibilityRole(.staticText)
-            element.setAccessibilityLabel(accessibilityLabel(of: card))
+            element.setAccessibilityLabel(accessibilityLabelText(of: card))
             element.setAccessibilityParent(self)
             element.setAccessibilityFrameInParentSpace(viewport.viewRect(fromCanvas: rect(of: card), viewSize: bounds.size))
             return element
@@ -823,7 +940,7 @@ final class BoardCanvasView: NSView {
         return elements
     }
 
-    private func accessibilityLabel(of card: Card) -> String {
+    func accessibilityLabelText(of card: Card) -> String {
         switch card.kind {
         case .text:
             return "Textkarte: \(card.text)"

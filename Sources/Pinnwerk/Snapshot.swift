@@ -128,6 +128,8 @@ enum SnapshotPage: String, CaseIterable {
     case linkDialog = "link-dialog"
     case linkDialogFehler = "link-dialog-fehler"
     case hinweis = "hinweis"
+    case auswahlMehrere = "auswahl-mehrere"
+    case auswahlInaktiv = "auswahl-inaktiv"
 
     func prepare(_ model: AppModel) {
         let boards = model.boards()
@@ -140,7 +142,9 @@ enum SnapshotPage: String, CaseIterable {
         case .boardKarten:
             break
         case .karteAusgewaehlt:
+            canvas?.show(main)
             if let card = firstCard { canvas?.select([card.uid]) }
+            focus(canvas)
         case .karteBearbeiten:
             if let card = firstCard { canvas?.beginEditing(card.uid) }
         case .boardZoom25:
@@ -155,9 +159,11 @@ enum SnapshotPage: String, CaseIterable {
             model.selectedBoard = media?.uid
         case .bildAusgewaehlt:
             model.selectedBoard = media?.uid
+            canvas?.show(media)
             if let card = media?.cards.first(where: { $0.kind == .image && $0.text.hasPrefix("Holzhaus") }) {
                 model.canvas?.select([card.uid])
             }
+            focus(canvas)
         case .linkDialog:
             model.selectedBoard = media?.uid
             model.linkSheet = LinkSheetRequest(address: "https://www.beispiel-holz.de/terrassendielen")
@@ -167,7 +173,23 @@ enum SnapshotPage: String, CaseIterable {
         case .hinweis:
             model.selectedBoard = media?.uid
             model.notice = "Diese Datei ist kein unterstütztes Bild."
+        case .auswahlMehrere:
+            // S-021: mehrere Karten ausgewählt, die Fläche hat den Fokus (Akzentfarbe)
+            canvas?.show(main)
+            let some = main?.cards.filter { $0.kind == .text }.sorted { ($0.y, $0.x) < ($1.y, $1.x) }.prefix(3) ?? []
+            canvas?.select(Set(some.map(\.uid)))
+            focus(canvas)
+        case .auswahlInaktiv:
+            // Hat die Fläche nicht den Fokus, ist die Auswahl grau.
+            canvas?.show(main)
+            if let card = firstCard { canvas?.select([card.uid]) }
+            canvas?.window?.makeFirstResponder(nil)
         }
+    }
+
+    private func focus(_ canvas: BoardCanvasView?) {
+        guard let canvas else { return }
+        canvas.window?.makeFirstResponder(canvas)
     }
 
     /// Zustand zurücksetzen, ohne etwas zu speichern, das der Nutzer nicht getan hat.

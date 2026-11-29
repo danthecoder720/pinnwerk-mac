@@ -26,6 +26,8 @@ nonisolated final class CardLayer: CALayer {
     var requestedStep = 0
 
     var isSelected = false { didSet { if oldValue != isSelected { restyle() } } }
+    /// Hat die Fläche den Fokus? Sonst ist die Auswahl grau statt in der Akzentfarbe.
+    var isActive = true { didSet { if oldValue != isActive && isSelected { restyle() } } }
     var isEditing = false {
         didSet {
             textLayer.isHidden = isEditing || content == .image(missing: false)
@@ -144,7 +146,7 @@ nonisolated final class CardLayer: CALayer {
         appearance.performAsCurrentDrawingAppearance {
             backgroundColor = NSColor.controlBackgroundColor.cgColor
             if isSelected || isEditing {
-                borderColor = NSColor.controlAccentColor.cgColor
+                borderColor = (isActive || isEditing ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).cgColor
                 borderWidth = 2 / zoom
             } else {
                 borderColor = (highContrast ? NSColor.labelColor : NSColor.separatorColor).cgColor
@@ -154,7 +156,7 @@ nonisolated final class CardLayer: CALayer {
             shadowColor = NSColor.black.withAlphaComponent(dark ? 0.35 : 0.08).cgColor
             shadowRadius = (isEditing ? 8 : 3) / zoom
             shadowOffset = CGSize(width: 0, height: (isEditing ? 3 : 1) / zoom)
-            handleLayer.fillColor = NSColor.controlAccentColor.cgColor
+            handleLayer.fillColor = (isActive ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).cgColor
         }
         handleLayer.isHidden = !isSelected || isEditing
     }

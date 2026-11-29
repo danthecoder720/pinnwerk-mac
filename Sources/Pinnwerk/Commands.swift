@@ -2,13 +2,14 @@ import SwiftUI
 import PinnwerkKit
 
 /// Die Menüleiste (UX 4). Ablage, Karte, Darstellung. „Einsetzen“ im Menü Bearbeiten geht
-/// über die Fläche (paste:). Ausschneiden, Kopieren, Duplizieren, Widerrufen folgen in Phase 7.
+/// über die Fläche (paste:), ebenso Ausschneiden, Kopieren, Duplizieren und Widerrufen.
 /// Kein Menükürzel auf ⌫, ⌘⌫, ↩ oder Pfeilen: Die würden auch in Textfeldern auslösen.
 /// Diese Tasten verarbeiten Fläche und Seitenleiste selbst.
 struct PinnwerkCommands: Commands {
     let model: AppModel
     let hasBoard: Bool
     let selectedLink: Bool
+    let hasSelection: Bool
 
     var body: some Commands {
         SidebarCommands()
@@ -19,6 +20,14 @@ struct PinnwerkCommands: Commands {
                 .disabled(!hasBoard)
             Button("Board löschen …") { model.askToDelete(model.selectedBoard) }
                 .disabled(!hasBoard)
+        }
+        // Bearbeiten: Widerrufen, Wiederholen, Ausschneiden, Kopieren, Einsetzen, Löschen und
+        // Alles auswählen liefert das System; sie gehen über die Fläche (undo:, cut:, copy: …).
+        // Duplizieren geht denselben Weg, damit es in Textfeldern nichts auslöst.
+        CommandGroup(after: .pasteboard) {
+            Button("Duplizieren") { NSApp.sendAction(#selector(BoardCanvasView.duplicate(_:)), to: nil, from: nil) }
+                .keyboardShortcut("d")
+                .disabled(!hasSelection)
         }
         CommandMenu("Karte") {
             Button("Neue Textkarte") { model.canvas?.createTextCardInCenter() }
@@ -56,6 +65,9 @@ struct PinnwerkCommands: Commands {
             Button("Alles zeigen") { model.canvas?.zoomToFit() }
                 .keyboardShortcut("9")
                 .disabled(!hasBoard)
+            Divider()
+            Button("Vollbild") { NSApp.keyWindow?.toggleFullScreen(nil) }
+                .keyboardShortcut("f", modifiers: [.command, .control])
             Divider()
         }
     }

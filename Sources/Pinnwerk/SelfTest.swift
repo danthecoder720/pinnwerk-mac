@@ -179,6 +179,8 @@ enum SelfTest {
         canvas.endEditing()
 
         await media(model, canvas)
+        await editing(model, canvas)
+        menus()
 
         // S-003 Board löschen
         let doomed = model.addBoard(rename: false)
@@ -335,6 +337,254 @@ enum SelfTest {
             canvas.openURL = { NSWorkspace.shared.open($0) }
         }
         model.notice = nil
+        model.saveNow()
+    }
+
+    // MARK: Menüleiste (S-025)
+
+    private static func menuItems(_ menu: NSMenu?) -> [NSMenuItem] {
+        (menu?.items ?? []).flatMap { item in [item] + (item.submenu.map { menuItems($0) } ?? []) }
+    }
+
+    private static func menus() {
+        guard let main = NSApp.mainMenu else { return check("S-025 Menüleiste vorhanden", false) }
+        if ProcessInfo.processInfo.environment["APP_MENU_DUMP"] == "1" {
+            for top in main.items {
+                print("MENU \(top.title)")
+                for item in top.submenu?.items ?? [] where !item.isSeparatorItem {
+                    let mods = item.keyEquivalentModifierMask
+                    let key = item.keyEquivalent.isEmpty ? "" : " [\(mods.contains(.control) ? "⌃" : "")\(mods.contains(.option) ? "⌥" : "")\(mods.contains(.shift) ? "⇧" : "")\(mods.contains(.command) ? "⌘" : "")\(item.keyEquivalent.uppercased())]"
+                    print("MENU   \(item.title)\(key)\(item.isHidden ? " (versteckt)" : "")\(item.isAlternate ? " (Alternative)" : "")")
+                }
+            }
+        }
+        func find(_ top: String, _ title: String) -> NSMenuItem? {
+            main.items.first { $0.title == top }?.submenu?.items.first { $0.title.hasPrefix(title) }
+        }
+        let expected: [(String, String, String, NSEvent.ModifierFlags)] = [
+            ("Ablage", "Neues Board", "n", [.command]),
+            ("Ablage", "Board umbenennen", "", []),
+            ("Ablage", "Board löschen …", "", []),
+            ("Bearbeiten", "Widerrufen", "z", [.command]),
+            ("Bearbeiten", "Wiederholen", "z", [.command, .shift]),
+            ("Bearbeiten", "Ausschneiden", "x", [.command]),
+            ("Bearbeiten", "Kopieren", "c", [.command]),
+            ("Bearbeiten", "Einsetzen", "v", [.command]),
+            ("Bearbeiten", "Duplizieren", "d", [.command]),
+            ("Bearbeiten", "Löschen", "", []),
+            ("Bearbeiten", "Alles auswählen", "a", [.command]),
+            ("Karte", "Neue Textkarte", "n", [.command, .shift]),
+            ("Karte", "Neuer Link …", "l", [.command, .shift]),
+            ("Karte", "Bild hinzufügen …", "b", [.command, .shift]),
+            ("Karte", "Bearbeiten", "", []),
+            ("Karte", "Im Browser öffnen", "o", [.command]),
+            ("Darstellung", "Vergrößern", "+", [.command]),
+            ("Darstellung", "Verkleinern", "-", [.command]),
+            ("Darstellung", "Originalgröße", "0", [.command]),
+            ("Darstellung", "Alles zeigen", "9", [.command]),
+            ("Darstellung", "Seitenleiste", "s", [.command, .control]),
+        ]
+        var missing: [String] = []
+        for (top, title, key, mods) in expected {
+            guard let item = find(top, title) else { missing.append("\(top) > \(title) fehlt"); continue }
+            let itemMods = item.keyEquivalentModifierMask.intersection([.command, .shift, .option, .control])
+            if item.keyEquivalent.lowercased() != key || (!key.isEmpty && itemMods != mods) {
+                missing.append("\(top) > \(title) hat Kürzel „\(item.keyEquivalent)“")
+            }
+        }
+        check("S-025 alle Befehle mit ihren Kürzeln stehen in der Menüleiste, auf Deutsch", missing.isEmpty,
+              missing.joined(separator: "; "))
+    }
+
+    // MARK: Auswahl, Widerrufen, Kopieren (S-021 bis S-026)
+
+    private static func editing(_ model: AppModel, _ canvas: BoardCanvasView) async {
+        let context = model.container.mainContext
+        let home = model.addBoard(rename: false)
+        model.rename(home.uid, to: "Bearbeiten-Test")
+        model.selectedBoard = home.uid
+        guard await waitFor({ canvas.board?.uid == home.uid }), let undo = canvas.undoManager else {
+            return check("Bearbeiten-Test: Fläche und Widerrufen bereit", false)
+        }
+        canvas.window?.makeFirstResponder(canvas)
+        canvas.setViewport(Viewport(centerX: 300, centerY: 200, zoom: 1))
+        func make(_ text: String, _ x: Double, _ y: Double) -> Card {
+            let card = Card(kind: .text, x: x, y: y, width: 160, height: 60)
+            card.text = text
+            context.insert(card)
+            card.board = home
+            return card
+        }
+        let a = make("A", 100, 100), b = make("B", 300, 100), c = make("C", 100, 300)
+        canvas.reloadCards()
+        undo.removeAllActions()
+
+        // S-021 Auswahlrahmen, ⇧-Klick, ⌘A, Esc
+        let from = canvas.viewPoint(ofCanvas: CGPoint(x: 80, y: 80))
+        drag(canvas, from: from, by: CGSize(width: 300, height: 60))
+        check("S-021 der Auswahlrahmen wählt jede Karte, die er berührt", canvas.selection == [a.uid, b.uid],
+              "\(canvas.selection.count) ausgewählt")
+        click(canvas, at: canvas.viewPoint(ofCanvas: CGPoint(x: 120, y: 320)), flags: .shift)
+        check("S-021 ⇧-Klick fügt eine Karte hinzu", canvas.selection == [a.uid, b.uid, c.uid])
+        click(canvas, at: canvas.viewPoint(ofCanvas: CGPoint(x: 120, y: 320)), flags: .command)
+        check("S-021 ⌘-Klick nimmt sie wieder heraus", canvas.selection == [a.uid, b.uid])
+        key(canvas, code: 53)
+        check("S-021 Esc hebt die Auswahl auf", canvas.selection.isEmpty)
+        NSApp.sendAction(#selector(NSResponder.selectAll(_:)), to: canvas, from: nil)
+        check("S-021 ⌘A wählt alle Karten aus", canvas.selection == [a.uid, b.uid, c.uid])
+
+        // S-021/S-022 Mehrere bewegen: ein einziger Schritt
+        canvas.select([a.uid, b.uid])
+        let drag1 = canvas.viewPoint(ofCanvas: CGPoint(x: 120, y: 120))
+        drag(canvas, from: drag1, by: CGSize(width: 40, height: 20))
+        check("S-021 Ziehen bewegt alle ausgewählten Karten", a.x == 140 && b.x == 340 && a.y == 120)
+        check("S-022 das Menü nennt den Schritt „Bewegen“", undo.undoMenuItemTitle.contains("Bewegen"), undo.undoMenuItemTitle)
+        print("INFO Menütitel zum Widerrufen: \(undo.undoMenuItemTitle)")
+        undo.undo()
+        check("S-022 ein ⌘Z bringt beide Karten zurück", a.x == 100 && b.x == 300 && a.y == 100)
+        undo.redo()
+        check("S-022 ⇧⌘Z wiederholt das Bewegen", a.x == 140 && b.x == 340)
+        key(canvas, code: 124, flags: .shift)  // ⇧→ um 10
+        check("S-021 Pfeiltasten bewegen alle ausgewählten Karten", a.x == 150 && b.x == 350)
+        undo.undo()
+        check("S-022 Bewegen mit der Tastatur lässt sich widerrufen", a.x == 140 && b.x == 340)
+
+        // S-022 Größe ändern, Bearbeiten, Anlegen, Löschen
+        canvas.select([c.uid])
+        key(canvas, code: 124, flags: [.option, .shift])
+        check("Größe ändern mit ⌥⇧-Pfeil", c.width == 170)
+        undo.undo()
+        check("S-022 Größe ändern lässt sich widerrufen", c.width == 160)
+        canvas.beginEditing(c.uid)
+        (canvas.window?.firstResponder as? NSTextView)?.insertText(" und mehr", replacementRange: NSRange(location: 1, length: 0))
+        (canvas.window?.firstResponder as? NSTextView)?.insertText("!", replacementRange: NSRange(location: 10, length: 0))
+        canvas.endEditing()
+        check("Text bearbeitet", c.text == "C und mehr!", c.text)
+        undo.undo()
+        check("S-022 das ganze Bearbeiten ist ein Schritt", c.text == "C", c.text)
+        undo.redo()
+        check("S-022 Wiederholen bringt den Text zurück", c.text == "C und mehr!")
+        canvas.createTextCard(at: CGPoint(x: 500, y: 300))
+        let newID = canvas.editingID
+        (canvas.window?.firstResponder as? NSTextView)?.insertText("Neu", replacementRange: NSRange(location: 0, length: 0))
+        canvas.endEditing()
+        check("S-022 Anlegen und Tippen ergeben den Schritt „Neue Textkarte“", undo.undoActionName == "Neue Textkarte", undo.undoActionName)
+        undo.undo()
+        check("S-022 widerrufen entfernt die neue Karte", newID.flatMap(canvas.card) == nil && canvas.cardCount == 3)
+        canvas.select([a.uid, b.uid])
+        let ids = [a.uid, b.uid]
+        canvas.deleteSelection()
+        undo.undo()
+        let back = ids.compactMap { CardHistory.card($0, in: context) }
+        check("S-022 gelöschte Karten kommen mit ⌘Z zurück, gleiche ID und Lage",
+              back.count == 2 && canvas.cardCount == 3 && back.contains { $0.text == "A" && $0.x == 140 })
+
+        // S-022 Bildkarte löschen und widerrufen: Bild ist wieder sichtbar
+        let photo = URL(fileURLWithPath: "/tmp/Pinnwerk-edit-\(UUID().uuidString).jpg")
+        TestImages.write(to: photo, width: 600, height: 400, hue: 0.7)
+        let imported = await canvas.importImages([photo], at: CGPoint(x: 600, y: 120))
+        try? FileManager.default.removeItem(at: photo)
+        check("S-022 „Bild hinzufügen“ ist ein Schritt", undo.undoActionName == "Bild hinzufügen", undo.undoActionName)
+        if let image = imported.first {
+            let file = image.imageFile
+            canvas.select([image.uid])
+            canvas.deleteSelection()
+            undo.undo()
+            let restored = canvas.card(image.uid)
+            _ = await waitFor { canvas.loadedImageStep(image.uid) > 0 }
+            check("S-022 ein gelöschtes Bild ist nach ⌘Z wieder sichtbar", restored?.imageFile == file
+                  && model.images.exists(file) && canvas.loadedImageStep(image.uid) > 0 && !canvas.isImageMissing(image.uid),
+                  "Karte: \(restored != nil), Datei: \(model.images.exists(file)), Stufe: \(canvas.loadedImageStep(image.uid)), fehlt: \(canvas.isImageMissing(image.uid))")
+        }
+
+        // S-023 Kopieren und Einsetzen (eigene Zwischenablage, die echte bleibt unberührt)
+        let pb = NSPasteboard(name: NSPasteboard.Name("Pinnwerk-Selbsttest-\(UUID().uuidString)"))
+        defer { pb.releaseGlobally() }
+        canvas.select(Set([a.uid, b.uid] + imported.map(\.uid)))
+        check("S-023 Kopieren schreibt die Auswahl in die Zwischenablage", canvas.writeSelection(to: pb))
+        check("S-023 Text landet zusätzlich als reiner Text in der Zwischenablage",
+              pb.string(forType: .string) == "A\n\nB", pb.string(forType: .string) ?? "kein Text")
+        let other = model.addBoard(rename: false)
+        model.rename(other.uid, to: "Einsetzen-Test")
+        model.selectedBoard = other.uid
+        _ = await waitFor { canvas.board?.uid == other.uid }
+        canvas.window?.makeFirstResponder(canvas)
+        let center = canvas.visibleCenter
+        await canvas.insertContents(of: pb, at: center)
+        let pasted = other.cards
+        let pastedImage = pasted.first { $0.kind == .image }
+        check("S-023 Einsetzen in ein anderes Board: neue Karten mit neuen IDs",
+              pasted.count == 3 && Set(pasted.map(\.uid)).isDisjoint(with: [a.uid, b.uid] + imported.map(\.uid)),
+              "\(pasted.count) Karten: \(pasted.map(\.kindRaw)), Fläche: \(canvas.cardCount), Auswahl vorher: \(imported.count)")
+        check("S-023 Bilder werden als eigene Dateien kopiert", pastedImage != nil
+              && pastedImage?.imageFile != imported.first?.imageFile && model.images.exists(pastedImage?.imageFile ?? ""))
+        let pa = pasted.first { $0.text == "A" }, pbCard = pasted.first { $0.text == "B" }
+        check("S-023 Abstände bleiben, die Gruppe liegt in der Mitte",
+              (pbCard?.x ?? 0) - (pa?.x ?? 0) == 200 && canvas.selection == Set(pasted.map(\.uid)))
+        check("S-022 „Einsetzen“ ist ein Schritt", undo.undoActionName == "Einsetzen", undo.undoActionName)
+
+        // S-022: Widerrufen auf einem anderen Board springt dorthin zurück
+        model.selectedBoard = home.uid
+        _ = await waitFor { canvas.board?.uid == home.uid }
+        undo.undo()
+        _ = await waitFor { canvas.board?.uid == other.uid }
+        // Gelöschte Karten stehen bis zum Speichern noch in der Liste des Boards (isDeleted).
+        let live = { other.cards.filter { !$0.isDeleted }.count }
+        check("S-022 Widerrufen wechselt zum betroffenen Board", model.selectedBoard == other.uid
+              && canvas.board?.uid == other.uid && live() == 0 && canvas.cardCount == 0,
+              "Auswahl Board: \(model.selectedBoard == other.uid), Fläche: \(canvas.board?.uid == other.uid), \(live()) / \(canvas.cardCount) Karten")
+        undo.redo()
+        check("S-022 Wiederholen setzt die Karten wieder ein", live() == 3 && canvas.cardCount == 3)
+
+        // S-024 Duplizieren
+        if let one = other.cards.first(where: { $0.text == "A" && !$0.isDeleted }) {
+            canvas.select([one.uid])
+            let copies = await canvas.duplicateSelection()
+            let copy = copies.first.flatMap(canvas.card)
+            check("S-024 Kopie 20 Punkte versetzt und danach ausgewählt",
+                  copy?.x == one.x + 20 && copy?.y == one.y + 20 && canvas.selection == Set(copies))
+            check("S-022 „Duplizieren“ ist ein Schritt", undo.undoActionName == "Duplizieren")
+            undo.undo()
+            check("S-024 Duplizieren lässt sich widerrufen", copies.first.flatMap(canvas.card) == nil)
+        }
+
+        // S-023 Ausschneiden = Kopieren + Löschen, ein Schritt
+        if let one = other.cards.first(where: { $0.text == "B" && !$0.isDeleted }) {
+            let id = one.uid
+            canvas.select([id])
+            if canvas.writeSelection(to: pb) { canvas.deleteSelection(actionName: "Ausschneiden") }
+            check("S-023 Ausschneiden entfernt die Karte und legt sie in die Zwischenablage",
+                  canvas.card(id) == nil && pb.string(forType: .string) == "B" && undo.undoActionName == "Ausschneiden")
+            undo.undo()
+            check("S-023 Ausschneiden lässt sich widerrufen", canvas.card(id) != nil)
+        }
+
+        // S-026 Tastatur: ⌥-Pfeiltasten und Tab
+        model.selectedBoard = home.uid
+        _ = await waitFor { canvas.board?.uid == home.uid }
+        canvas.window?.makeFirstResponder(canvas)
+        canvas.select(Set(imported.map(\.uid)))  // das Bild liegt oben; ohne es ist A die erste Karte
+        canvas.deleteSelection()
+        canvas.select([])
+        key(canvas, code: 124, flags: .option)
+        let firstInOrder = canvas.selection.first.flatMap(canvas.card)
+        check("S-026 ⌥-Pfeil ohne Auswahl wählt die erste Karte in Leserichtung", firstInOrder?.text == "A")
+        key(canvas, code: 124, flags: .option)
+        check("S-026 ⌥→ wählt die nächste Karte rechts", canvas.selection.first.flatMap(canvas.card)?.text == "B")
+        key(canvas, code: 123, flags: .option)
+        key(canvas, code: 125, flags: .option)
+        check("S-026 ⌥↓ wählt die Karte darunter", canvas.selection.first.flatMap(canvas.card)?.text.hasPrefix("C") == true)
+        let window = canvas.window
+        key(canvas, code: 48)
+        let left = window?.firstResponder !== canvas
+        var cameBack = false
+        for _ in 0..<12 where left {
+            window?.selectNextKeyView(nil)
+            if window?.firstResponder === canvas { cameBack = true; break }
+        }
+        check("S-026 Tab verlässt die Fläche und kommt über die Tab-Reihenfolge zurück", left && cameBack,
+              "verlassen: \(left), zurück: \(cameBack)")
+        undo.removeAllActions()
         model.saveNow()
     }
 

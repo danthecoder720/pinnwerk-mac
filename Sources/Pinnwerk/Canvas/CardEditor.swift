@@ -9,6 +9,9 @@ final class CardEditor: NSView, NSTextViewDelegate {
     private let textView: NSTextView
     private let onChange: (String) -> Void
     private let onEnd: () -> Void
+    /// Eigener Verlauf fürs Tippen: ⌘Z widerruft beim Bearbeiten Tipp für Tipp. Nach dem
+    /// Bearbeiten bleibt im Fenster nur ein Schritt „Bearbeiten“ (S-022).
+    private let typingUndo = UndoManager()
 
     init(text: String, onChange: @escaping (String) -> Void, onEnd: @escaping () -> Void) {
         self.onChange = onChange
@@ -38,6 +41,8 @@ final class CardEditor: NSView, NSTextViewDelegate {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not used") }
+
+    func undoManager(for view: NSTextView) -> UndoManager? { typingUndo }
 
     override var isFlipped: Bool { true }
 

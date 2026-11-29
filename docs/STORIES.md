@@ -314,7 +314,8 @@ UX:
 - Surface: Fläche
 - States: Auswahlrahmen halbtransparent in Akzentfarbe
 - Access: VoiceOver meldet „3 Karten ausgewählt“
-Status: todo
+Notiz: Geprüft im Selbsttest (Auswahlrahmen, ⇧-/⌘-Klick, Esc, ⌘A, Ziehen und Pfeiltasten für alle) und in Unit-Tests. ⌘-Klick auf eine Linkkarte öffnet weiterhin den Link; Linkkarten kommen mit ⇧-Klick zur Auswahl. Snapshots: auswahl-mehrere, auswahl-inaktiv.
+Status: done
 
 ### S-022 Rückgängig und Wiederholen
 Als Nutzer mache ich jeden Schritt mit ⌘Z rückgängig und wiederhole ihn mit ⇧⌘Z.
@@ -329,7 +330,8 @@ UX:
 - Surface: Menü „Bearbeiten“
 - Words: „„Bewegen“ widerrufen“, „„Löschen“ wiederholen“ usw.; Namen aus dem Glossar
 - Access: VoiceOver sagt den widerrufenen Schritt an
-Status: todo
+Notiz: Jeder Schritt merkt sich die Karten vorher und nachher und steht im Menü „Bearbeiten“, z. B. „Bewegen widerrufen“. Liegt der Schritt auf einem anderen Board, springt die Fläche dorthin. Bilddateien gelöschter Karten kommen erst beim nächsten Start in den Papierkorb; bis dahin bringt ⌘Z sie zurück. Die Liste der Schritte gilt nur bis zum Beenden der App.
+Status: done
 
 ### S-023 Kopieren und Einsetzen
 Als Nutzer kopiere ich (⌘C), schneide aus (⌘X) und setze ein (⌘V), auch in ein anderes Board.
@@ -341,7 +343,8 @@ Acceptance:
 UX:
 - Flow: ⌘X / ⌘C / ⌘V, Bearbeiten-Menü, Kontextmenü → eingesetzte Karten in der Mitte des Ausschnitts, danach ausgewählt → ⌘Z widerruft
 - Words: „Ausschneiden“, „Kopieren“, „Einsetzen“
-Status: todo
+Notiz: Pinnwerk-Karten liegen mit eigenem Typ in der Zwischenablage, dazu reiner Text. Der Selbsttest nutzt eine eigene Zwischenablage, die echte bleibt unberührt.
+Status: done
 
 ### S-024 Duplizieren
 Als Nutzer dupliziere ich die Auswahl mit ⌘D.
@@ -351,7 +354,8 @@ Acceptance:
 UX:
 - Flow: ⌘D, Bearbeiten > Duplizieren, Kontextmenü → Kopien 20 pt versetzt und ausgewählt → ⌘Z widerruft
 - Words: „Duplizieren“, „„Duplizieren“ widerrufen“
-Status: todo
+Notiz: Bilder bekommen beim Duplizieren eigene Dateien.
+Status: done
 
 ### S-025 Menüleiste und Tastenkürzel
 Als Nutzer finde ich jeden Befehl in der Menüleiste und erreiche ihn per Tastatur.
@@ -367,7 +371,8 @@ UX:
 - Surface: Menüleiste, siehe `docs/UX.md` Abschnitt 4
 - States: Befehle ohne passende Auswahl sind ausgegraut, nicht ausgeblendet
 - Words: nur Glossar-Begriffe; „…“ bei Befehlen mit weiterer Eingabe
-Status: todo
+Notiz: Geprüft durch eine Liste aller Menüpunkte im Selbsttest (statt Snapshots der Menüs). „Sicherung exportieren/importieren“ kommt mit Phase 8. ⌘⌫ und ↩ sind keine Menükürzel (sie würden auch beim Tippen greifen); sie wirken nur in Seitenleiste bzw. Fläche. SwiftUI setzt das Menü „Karte“ zwischen „Darstellung“ und „Fenster“. Neu: Vollbild ⌃⌘F.
+Status: done
 
 ### S-026 Tastaturbedienung und VoiceOver
 Als Nutzer bediene ich die App ohne Maus, und VoiceOver beschreibt jede Karte.
@@ -379,7 +384,8 @@ Acceptance:
 UX:
 - Flow: Tab: Seitenleiste → Fläche (erste Karte in Leserichtung) → ⌥-Pfeiltasten weiter → ↩ Bearbeiten → Esc zurück
 - Access: siehe `docs/UX.md` Abschnitt 7; jede Karte hat Bezeichnung, Wert und Aktionen
-Status: todo
+Notiz: Tab führt auf die Fläche und wählt die erste Karte in Leserichtung; ⌥-Pfeiltasten wählen die nächste Karte. Ohne Fokus ist die Auswahl grau, mit Fokus in Akzentfarbe (Snapshots auswahl-mehrere, auswahl-inaktiv). Mit echtem VoiceOver nicht durchgespielt, nur die Bezeichnungen sind im Selbsttest geprüft.
+Status: done
 
 ---
 

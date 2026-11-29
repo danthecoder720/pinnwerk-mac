@@ -1,6 +1,6 @@
 # Pinnwerk – Leistung (S-014)
 
-Stand: Phase 6, 29.11.2026. Mac mit Apple Silicon, Bildschirm mit 60 Hz, macOS 27.3,
+Stand: Phase 7, 29.11.2026. Mac mit Apple Silicon, Bildschirm mit 60 Hz, macOS 27.3,
 Release-Build.
 
 ## Ergebnis (500 Textkarten, Phase 5)
@@ -26,6 +26,11 @@ Gleiches Board, aber jede fünfte Karte ist ein Foto: 100 eigene Bilddateien mit
 | Verschieben bei 50 % und 10 %, Zoomen 10–200 % | je 60,0 Bilder/s, längstes Bild 16,8 ms, 0 über 33 ms | ≥ 60, keins über 33 ms |
 | Alle 100 Bilder bei 10 % sichtbar und geladen | nach 0,48 s | – |
 | Arbeitsspeicher der App | 39 MB vor dem Öffnen, 198 MB mit allen Bildern bei 10 %, 183 MB bei 100 % | – |
+
+Phase 7 (Auswahl, Widerrufen, Kopieren) noch einmal gemessen, gleiches Board: Import 3,7 s,
+öffnen 117 ms, alle Bewegungen 60,0 Bilder/s ohne Bild über 33 ms, alle Bilder bei 10 % nach
+0,47 s, Speicher 216–217 MB bei 10 % und 202–251 MB bei 100 % (zwei Läufe, die Werte
+schwanken von Lauf zu Lauf).
 
 Bilder werden im Hintergrund geladen, nur für Karten in Sichtweite und nur so groß,
 wie sie auf dem Bildschirm erscheinen (128 bis 1024 Pixel aus dem Vorschaubild,

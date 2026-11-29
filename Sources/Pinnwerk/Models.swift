@@ -137,6 +137,9 @@ final class MenuState: ObservableObject {
     @Published private(set) var selectedLink = false
     func update(hasBoard: Bool) { if self.hasBoard != hasBoard { self.hasBoard = hasBoard } }
     func update(selectedLink: Bool) { if self.selectedLink != selectedLink { self.selectedLink = selectedLink } }
+    /// Mindestens eine Karte ist ausgewählt (für Duplizieren ⌘D).
+    @Published private(set) var hasSelection = false
+    func update(hasSelection: Bool) { if self.hasSelection != hasSelection { self.hasSelection = hasSelection } }
 }
 
 /// Was das Link-Sheet zeigt: einen neuen Link (an `point` oder in der Mitte) oder eine

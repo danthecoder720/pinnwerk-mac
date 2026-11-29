@@ -31,7 +31,7 @@ extension BoardCanvasView: NSMenuItemValidation {
 
     /// S-018: Linkkarte. `point` ist die linke obere Ecke, ohne Punkt liegt sie in der Mitte.
     @discardableResult
-    func createLinkCard(url: URL, title: String = "", at point: CGPoint? = nil) -> Card? {
+    func createLinkCard(url: URL, title: String = "", at point: CGPoint? = nil, actionName: String = "Link hinzufügen") -> Card? {
         guard board != nil else { return nil }
         let size = CardGeometry.linkCardSize
         let origin = point ?? CGPoint(x: visibleCenter.x - size.width / 2, y: visibleCenter.y - size.height / 2)
@@ -41,6 +41,7 @@ extension BoardCanvasView: NSMenuItemValidation {
         insert(card)
         selection = [card.uid]
         updateAccessibility()
+        registerCreated([card.uid], name: actionName)
         announce("Link hinzugefügt")
         return card
     }
@@ -48,10 +49,12 @@ extension BoardCanvasView: NSMenuItemValidation {
     /// S-019: Adresse und Titel einer Linkkarte ändern (Sheet „Link bearbeiten“).
     func updateLink(_ id: UUID, url: URL, title: String) {
         guard let card = cards[id], card.kind == .link else { return }
-        card.linkURL = url.absoluteString
-        card.linkTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        card.modifiedAt = .now
-        setRect(of: card, to: rect(of: card))
+        perform("Link bearbeiten", on: [id]) {
+            card.linkURL = url.absoluteString
+            card.linkTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            card.modifiedAt = .now
+            setRect(of: card, to: rect(of: card))
+        }
         accessibilityCache = nil
     }
 
@@ -80,7 +83,7 @@ extension BoardCanvasView: NSMenuItemValidation {
     /// S-015: Bilddateien kopieren (im Hintergrund) und als Karten ab `point` anlegen.
     /// Gibt die neuen Karten zurück; Dateien, die keine Bilder sind, ergeben einen Hinweis.
     @discardableResult
-    func importImages(_ urls: [URL], at point: CGPoint?) async -> [Card] {
+    func importImages(_ urls: [URL], at point: CGPoint?, actionName: String = "Bild hinzufügen") async -> [Card] {
         guard let store = model?.images, board != nil else { return [] }
         let results = await Task.detached(priority: .userInitiated) {
             urls.map { url in (url.lastPathComponent, try? store.importFile(at: url)) }
@@ -91,19 +94,19 @@ extension BoardCanvasView: NSMenuItemValidation {
             model?.showNotice(rejected == 1 ? "Diese Datei ist kein unterstütztes Bild."
                               : "\(rejected) Dateien sind keine unterstützten Bilder.")
         }
-        return createImageCards(imported, at: point)
+        return createImageCards(imported, at: point, actionName: actionName)
     }
 
     /// S-016: Bilddaten aus der Zwischenablage oder einem Ziehen aus einer App.
     @discardableResult
-    func importImageData(_ data: Data, at point: CGPoint?) async -> Card? {
+    func importImageData(_ data: Data, at point: CGPoint?, actionName: String = "Bild hinzufügen") async -> Card? {
         guard let store = model?.images, board != nil else { return nil }
         let item = await Task.detached(priority: .userInitiated) { try? store.importData(data) }.value
         guard let item else { return nil }
-        return createImageCards([("Eingesetztes Bild", item)], at: point).first
+        return createImageCards([("Eingesetztes Bild", item)], at: point, actionName: actionName).first
     }
 
-    private func createImageCards(_ items: [(String, ImageStore.Imported)], at point: CGPoint?) -> [Card] {
+    private func createImageCards(_ items: [(String, ImageStore.Imported)], at point: CGPoint?, actionName: String) -> [Card] {
         guard !items.isEmpty else { return [] }
         var created: [Card] = []
         for (index, (name, item)) in items.enumerated() {
@@ -119,6 +122,7 @@ extension BoardCanvasView: NSMenuItemValidation {
         }
         selection = Set(created.map(\.uid))
         updateAccessibility()
+        registerCreated(created.map(\.uid), name: actionName)
         announce(created.count == 1 ? "Bild hinzugefügt" : "\(created.count) Bilder hinzugefügt")
         return created
     }
@@ -144,25 +148,32 @@ extension BoardCanvasView: NSMenuItemValidation {
     /// Kann die Fläche etwas aus dieser Zwischenablage aufnehmen?
     func canInsert(from pasteboard: NSPasteboard) -> Bool {
         guard board != nil, let types = pasteboard.types else { return false }
-        return types.contains(.fileURL) || types.contains(.URL) || types.contains(.string)
+        return types.contains(Self.cardsType) || types.contains(.fileURL) || types.contains(.URL) || types.contains(.string)
             || Self.imageDataTypes.contains(where: types.contains)
     }
 
     /// Fügt den Inhalt einer Zwischenablage ein: Bilddateien und Bilddaten werden Bildkarten,
     /// vollständige Web-Adressen Linkkarten, anderer Text eine Textkarte. `point` ist die
     /// Stelle auf der Fläche (Ablagestelle oder Mitte).
+    /// `paste`: Der Schritt heißt „Einsetzen“ (⌘V); beim Ziehen „Bild hinzufügen“ bzw. „Link hinzufügen“.
     @discardableResult
-    func insertContents(of pasteboard: NSPasteboard, at point: CGPoint) async -> Bool {
+    func insertContents(of pasteboard: NSPasteboard, at point: CGPoint, paste: Bool = true) async -> Bool {
         guard board != nil else { return false }
+        // 0. Karten aus Pinnwerk (S-023), auch aus einem anderen Board
+        if let data = pasteboard.data(forType: Self.cardsType), let payload = CardClipboard.decode(data) {
+            return !(await insertCards(payload, at: point, name: "Einsetzen")).isEmpty
+        }
+        let imageName = paste ? "Einsetzen" : "Bild hinzufügen"
+        let linkName = paste ? "Einsetzen" : "Link hinzufügen"
         // 1. Dateien aus dem Finder
         let files = (pasteboard.readObjects(forClasses: [NSURL.self],
                                             options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
         if !files.isEmpty {
-            return !(await importImages(files, at: point)).isEmpty
+            return !(await importImages(files, at: point, actionName: imageName)).isEmpty
         }
         // 2. Bilddaten (Bildschirmfoto, Bild aus dem Browser oder einer anderen App)
         for type in Self.imageDataTypes {
-            if let data = pasteboard.data(forType: type), await importImageData(data, at: point) != nil { return true }
+            if let data = pasteboard.data(forType: type), await importImageData(data, at: point, actionName: imageName) != nil { return true }
         }
         // 3. Web-Adresse: nur vollständige Adressen mit http, https oder mailto
         let urls = (pasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL]) ?? []
@@ -170,11 +181,11 @@ extension BoardCanvasView: NSMenuItemValidation {
         let size = CardGeometry.linkCardSize
         let linkOrigin = CGPoint(x: point.x - size.width / 2, y: point.y - size.height / 2)
         if let url = urls.lazy.compactMap({ LinkAddress.strict($0.absoluteString) }).first {
-            return createLinkCard(url: url, title: title, at: linkOrigin) != nil
+            return createLinkCard(url: url, title: title, at: linkOrigin, actionName: linkName) != nil
         }
         guard let text = pasteboard.string(forType: .string), !CardGeometry.isEmptyText(text) else { return false }
         if let url = LinkAddress.strict(text) {
-            return createLinkCard(url: url, title: title, at: linkOrigin) != nil
+            return createLinkCard(url: url, title: title, at: linkOrigin, actionName: linkName) != nil
         }
         // 4. Anderer Text wird eine Textkarte.
         let card = Card(kind: .text, x: point.x - 110, y: point.y - 30, width: CardGeometry.textCardSize.width, height: 60)
@@ -183,6 +194,7 @@ extension BoardCanvasView: NSMenuItemValidation {
         insert(card)
         selection = [card.uid]
         updateAccessibility()
+        registerCreated([card.uid], name: paste ? "Einsetzen" : "Text hinzufügen")
         return true
     }
 
@@ -194,7 +206,14 @@ extension BoardCanvasView: NSMenuItemValidation {
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(paste(_:)) { return canInsert(from: .general) }
-        if item.action == #selector(delete(_:)) { return !selection.isEmpty }
+        switch item.action {
+        case #selector(delete(_:)), #selector(copy(_:)), #selector(cut(_:)), #selector(duplicate(_:)):
+            return !selection.isEmpty && editingID == nil
+        case #selector(selectAll(_:)):
+            return !cards.isEmpty
+        default:
+            break
+        }
         return true
     }
 
@@ -218,7 +237,7 @@ extension BoardCanvasView: NSMenuItemValidation {
         let pasteboard = sender.draggingPasteboard
         guard canInsert(from: pasteboard) else { return false }
         window?.makeFirstResponder(self)
-        Task { _ = await insertContents(of: pasteboard, at: p) }
+        Task { _ = await insertContents(of: pasteboard, at: p, paste: false) }
         return true
     }
 

@@ -102,6 +102,18 @@ public struct ImageStore: Sendable {
         return Imported(fileName: name, pixelWidth: info.width, pixelHeight: info.height)
     }
 
+    /// Eigene Kopie einer Bilddatei, für eingesetzte und duplizierte Bildkarten (S-023, S-024).
+    /// `source` ist ein voller Pfad (aus der Zwischenablage, auch aus einem anderen Board).
+    public func duplicate(_ source: URL) throws -> String {
+        guard Self.isSupportedImage(source) else { throw ImportError.notAnImage }
+        try prepareDirectories()
+        let ext = source.pathExtension.isEmpty ? "img" : source.pathExtension
+        let name = "\(UUID().uuidString).\(ext)"
+        do { try FileManager.default.copyItem(at: source, to: fileURL(name)) } catch { throw ImportError.unreadable }
+        makeThumbnail(for: name)
+        return name
+    }
+
     private func prepareDirectories() throws {
         try FileManager.default.createDirectory(at: thumbDirectory, withIntermediateDirectories: true)
     }

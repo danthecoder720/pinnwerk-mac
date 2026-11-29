@@ -71,6 +71,40 @@ public enum CardGeometry {
         return handle.insetBy(dx: -2 / zoom, dy: -2 / zoom).contains(point)
     }
 
+    /// S-021: Karten, die ein Auswahlrahmen berührt (auch nur teilweise).
+    public static func touching(_ rect: CGRect, in items: [Item]) -> Set<UUID> {
+        let r = rect.standardized
+        return Set(items.filter { $0.rect.intersects(r) || (r.width == 0 && r.height == 0 && $0.rect.contains(r.origin)) }.map(\.id))
+    }
+
+    /// Leserichtung: von oben nach unten, in einer Zeile von links nach rechts (S-026).
+    public static func readingOrder(_ items: [Item]) -> [UUID] {
+        items.sorted { ($0.rect.minY, $0.rect.minX) < ($1.rect.minY, $1.rect.minX) }.map(\.id)
+    }
+
+    public enum Direction: Sendable { case left, right, up, down }
+
+    /// S-026: die nächste Karte in einer Richtung (⌥-Pfeiltasten). Gesucht wird in einem
+    /// Kegel von 45° zu beiden Seiten; Karten genau in der Richtung zählen näher als schräge.
+    public static func nearest(from id: UUID, _ direction: Direction, in items: [Item]) -> UUID? {
+        guard let start = items.first(where: { $0.id == id }) else { return nil }
+        let from = CGPoint(x: start.rect.midX, y: start.rect.midY)
+        var best: (UUID, Double)?
+        for item in items where item.id != id {
+            let dx = item.rect.midX - from.x, dy = item.rect.midY - from.y
+            let (along, across): (Double, Double) = switch direction {
+            case .right: (dx, abs(dy))
+            case .left: (-dx, abs(dy))
+            case .down: (dy, abs(dx))
+            case .up: (-dy, abs(dx))
+            }
+            guard along > 0, across <= along else { continue }
+            let score = along + 2 * across
+            if best == nil || score < best!.1 { best = (item.id, score) }
+        }
+        return best?.0
+    }
+
     /// Eine Textkarte gilt als leer, wenn nur Leerraum darin steht.
     public static func isEmptyText(_ text: String) -> Bool {
         text.allSatisfy(\.isWhitespace)
