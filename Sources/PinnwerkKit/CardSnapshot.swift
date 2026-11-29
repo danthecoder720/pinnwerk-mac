@@ -22,6 +22,10 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
     public var order: Int = 0
     public var inInbox: Bool = false
     public var locked: Bool = false
+    /// Ab Schema 3 (Phase 10): Farbe und die Enden eines Pfeils.
+    public var color: String = ""
+    public var fromCard: UUID? = nil
+    public var toCard: UUID? = nil
 
     public init(_ card: Card) {
         uid = card.uid
@@ -43,6 +47,9 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         order = card.order
         inInbox = card.inInbox
         locked = card.locked
+        color = card.color
+        fromCard = card.fromCard
+        toCard = card.toCard
     }
 
     /// Liest auch Karten aus Sicherungen und der Zwischenablage von Version 1, ohne die neuen Felder.
@@ -67,6 +74,9 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         order = try c.decodeIfPresent(Int.self, forKey: .order) ?? 0
         inInbox = try c.decodeIfPresent(Bool.self, forKey: .inInbox) ?? false
         locked = try c.decodeIfPresent(Bool.self, forKey: .locked) ?? false
+        color = try c.decodeIfPresent(String.self, forKey: .color) ?? ""
+        fromCard = try c.decodeIfPresent(UUID.self, forKey: .fromCard)
+        toCard = try c.decodeIfPresent(UUID.self, forKey: .toCard)
     }
 
     public var kind: CardKind { CardKind(rawValue: kindRaw) ?? .text }
@@ -91,6 +101,9 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         if card.order != order { card.order = order }
         if card.inInbox != inInbox { card.inInbox = inInbox }
         if card.locked != locked { card.locked = locked }
+        if card.color != color { card.color = color }
+        if card.fromCard != fromCard { card.fromCard = fromCard }
+        if card.toCard != toCard { card.toCard = toCard }
     }
 }
 
@@ -180,7 +193,7 @@ public enum CardClipboard {
                 let title = card.linkTitle.trimmingCharacters(in: .whitespacesAndNewlines)
                 return title.isEmpty ? card.linkURL : "\(title)\n\(card.linkURL)"
             case .column, .board: return card.text.isEmpty ? nil : card.text
-            case .image, .shortcut: return nil
+            case .image, .shortcut, .arrow: return nil
             }
         }.joined(separator: "\n\n")
     }
@@ -210,10 +223,16 @@ public enum CardClipboard {
     /// Kopien bekommen neue IDs. Karten in einer mitkopierten Spalte stecken in der Kopie der
     /// Spalte, sonst liegen sie frei. Ein Unterboard gehört genau einer Board-Karte; Kopien
     /// davon werden darum Verknüpfungen zum selben Board (S-033). Nichts landet im Fach „Unsortiert“.
+    /// Pfeile kommen nur mit, wenn beide Karten mitkommen, und zeigen dann auf die Kopien (S-041).
     private static func copies(_ cards: [CardSnapshot], dx: Double, dy: Double, boardUID: UUID,
                                frontZ: Int, now: Date) -> [CardSnapshot] {
         var newIDs: [UUID: UUID] = [:]
         for card in cards { newIDs[card.uid] = UUID() }
+        let cards = cards.filter { card in
+            guard card.kind == .arrow else { return true }
+            guard let from = card.fromCard, let to = card.toCard else { return false }
+            return newIDs[from] != nil && newIDs[to] != nil && from != to
+        }
         return cards.sorted { $0.zIndex < $1.zIndex }.enumerated().map { index, original in
             var copy = original
             copy.uid = newIDs[original.uid]!
@@ -226,11 +245,15 @@ public enum CardClipboard {
             copy.columnUID = original.columnUID.flatMap { newIDs[$0] }
             copy.inInbox = false
             if copy.kind == .board { copy.kindRaw = CardKind.shortcut.rawValue }
+            copy.fromCard = original.fromCard.flatMap { newIDs[$0] }
+            copy.toCard = original.toCard.flatMap { newIDs[$0] }
             return copy
         }
     }
 
+    /// Umriss aller Karten; Pfeile zählen nicht, sie haben keine eigene Fläche.
     public static func union(_ cards: [CardSnapshot]) -> CGRect? {
+        let cards = cards.filter { $0.kind != .arrow }
         guard let first = cards.first else { return nil }
         return cards.dropFirst().reduce(first.rect) { $0.union($1.rect) }
     }

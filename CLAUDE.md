@@ -13,7 +13,7 @@ SwiftData database and no server.
 - Fragen, bevor etwas installiert, eine fremde Bibliothek eingebaut, fremde Dateien gelöscht oder etwas hochgeladen oder veröffentlicht wird.
 - Offen sagen, was ungetestet ist.
 - Die App macht keine Netzwerkzugriffe ohne Daniels ausdrückliche Zustimmung. Zugestimmt (2026-11-29): Linkvorschau **nur auf Knopfdruck je Linkkarte** („Vorschau laden“), dann genau diese eine Adresse. Keine eingebetteten Player, kein Abruf beim Öffnen eines Boards.
-- Kein Datenverlust: Das Schema ist versioniert (`Sources/PinnwerkKit/Schema.swift`). Ein veröffentlichtes `SchemaVn` wird nie geändert. Jede Änderung bekommt ein neues Schema und eine Migrationsstufe samt Test. Aktuell: Schema 2 (Phase 9), Test `migratesV1Store` in `Tests/PinnwerkKitTests/OrganizeTests.swift`. Neue Felder auch in `CardSnapshot` (mit `decodeIfPresent`) und in der Sicherung nachziehen.
+- Kein Datenverlust: Das Schema ist versioniert (`Sources/PinnwerkKit/Schema.swift`). Ein veröffentlichtes `SchemaVn` wird nie geändert. Jede Änderung bekommt ein neues Schema und eine Migrationsstufe samt Test. Aktuell: Schema 3 (Phase 10a: Farben, Board-Symbol, Pfeile), Tests `migratesV1Store` (OrganizeTests) und `migratesV2Store` (CreativeTests). Vor dem ersten Öffnen mit neuem Schema legt `Store.copyBefore(schema:)` eine Kopie unter „Sicherungen“ ab. Neue Felder auch in `CardSnapshot` (mit `decodeIfPresent`) und in der Sicherung nachziehen.
 - Unterboards: Das übergeordnete Board ergibt sich aus der Board-Karte, die darauf zeigt (`BoardTree`), nicht aus einem eigenen Feld. Schritte über mehrere Karten (Spalten, In Board legen, Unsortiert) mit `trackAll()` / `registerDiff()` eintragen.
 - Tests nur mit eigener Testdatenbank (Arbeitsspeicher oder `/tmp`), nie mit `~/Library/Application Support/Pinnwerk/`.
 - Nur für diesen Mac: kein App Store, kein Developer Program, keine Notarisierung. Signatur ad hoc („Sign to Run Locally“), Installation nach `~/Applications`.
@@ -23,7 +23,7 @@ SwiftData database and no server.
 ### Ablauf je Phase
 Eine Phase nach der anderen, danach anhalten, Ergebnis zeigen und auf Daniels OK warten.
 In jeder Code-Phase: `bama:swift-swiftui` nutzen, mit `bama:build-and-verify` prüfen, Bildschirmfotos in Hell und Dunkel zeigen, erklären, wie Daniel testet, **erst nach Daniels OK lokal committen** und `docs/STORIES.md` (Status) aktualisieren.
-Phasen: 0 Werkzeuge · 1 Brief · 2 Stories · 3 UX · 4 Gerüst · 5 Fläche, Textkarten, Speichern, 500-Karten-Test · 6 Bild- und Linkkarten · 7 Auswahl, Widerrufen, Menüs, Kürzel · 8 Gesamttest und Icon · 9 Ordnen · 10 Planen · 11 Schreiben · 12 Medien · 13 Finden · 14 Zeigen.
+Phasen: 0 Werkzeuge · 1 Brief · 2 Stories · 3 UX · 4 Gerüst · 5 Fläche, Textkarten, Speichern, 500-Karten-Test · 6 Bild- und Linkkarten · 7 Auswahl, Widerrufen, Menüs, Kürzel · 8 Gesamttest und Icon · 9 Ordnen · 10 Kreativ (10a Zettel, Farben, Pfeile; 10b Stifte) · 11 Planen · 12 Schreiben · 13 Medien · 14 Finden · 15 Zeigen.
 
 ## Layout
 
@@ -73,3 +73,10 @@ The bama plugin has a skill for each step: `mac-design` (design rules),
 ## Git
 
 - Commit only after Daniel's OK for the phase, with a message that says what the user can now do. Never push (there is no remote).
+
+### Pfeile (Phase 10a)
+- Ein Pfeil ist eine `Card` mit `kind == .arrow` und `fromCard`/`toCard`. Auf der Fläche liegt er in `arrows`/`arrowLayers`, **nie** in `cards`/`layers`. Kartenzählungen nehmen Pfeile aus (`BoardTree.cardCount`).
+- Wer Karten kopiert, dupliziert, verschiebt oder löscht, nimmt Pfeile mit: `withArrows(_:)` beim Kopieren, `arrowsTouching(_:)` beim Löschen. Nach jeder Änderung an einem Kartenrahmen `layoutArrows(touching:)` aufrufen.
+- Pfeile ohne Karten bleiben während der Sitzung für ⌘Z liegen (unsichtbar) und werden beim Start von `ArrowGeometry.removeDangling(in:)` gelöscht.
+- Farben: Name in `CardColor` (Kit), Farbwerte nur in `CardPalette` (App). Das alte `Palette` in Theme.swift ist die Akzentfarbe.
+

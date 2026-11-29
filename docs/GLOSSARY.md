@@ -35,6 +35,12 @@ verwendet Pinnwerk Apples deutsche Standardwörter.
 | Werkzeugleiste | Senkrechte Leiste links an der Fläche mit allen Kartenarten | Toolbar (das ist die Symbolleiste oben), Palette |
 | Pfadleiste | Weg zum gezeigten Unterboard oben links, zum Zurückspringen | Breadcrumb, Brotkrumen |
 | Fixiert | Karte, die sich nicht bewegen, in der Größe ändern oder löschen lässt | Gesperrt, Gepinnt |
+| Notizzettel | Textkarte mit Farbe; Werkzeug „Notiz“ | Post-it, Haftnotiz, Sticky |
+| Farbe | Eine der sechs Pinnwerk-Farben Sand, Salbei, Himmel, Koralle, Lavendel, Rosé, oder „Ohne Farbe“ | Tönung, Farbschema |
+| Pfeil | Verbindung von einer Karte zu einer anderen, mit Spitze | Linie, Verbinder, Konnektor |
+| Werkzeug „Pfeil“ | Zustand, in dem Ziehen von Karte zu Karte Pfeile anlegt | Pfeilmodus, Verbindungsmodus |
+| Board-Symbol | Bildchen eines Boards in Seitenleiste und Board-Karte | Icon, Emoji |
+| Fläche (Farbe) | Die leicht warm getönte Fläche hinter den Karten | Hintergrund, Leinwand |
 
 ## Aktionen
 
@@ -61,6 +67,11 @@ verwendet Pinnwerk Apples deutsche Standardwörter.
 | In „Unsortiert“ legen / Auf die Fläche legen | Karten ins Fach und zurück | Parken, Archivieren |
 | Anordnen | Untermenü: nach vorne holen, nach hinten legen, ganz nach vorne, ganz nach hinten | Ebene, Z-Reihenfolge |
 | Position fixieren / Fixierung lösen | Karte festsetzen und wieder lösen | Sperren, Pinnen |
+| Neuer Notizzettel | Einen Notizzettel anlegen (⇧⌘M) | Notiz hinzufügen, Zettel anlegen |
+| Farbe ▸ … / Farbe ändern | Farbe der Auswahl setzen; Name des Schritts beim Widerrufen | Einfärben, Färben |
+| Pfeile ziehen | Werkzeug „Pfeil“ an und aus (⇧⌘A) | Verbinden-Modus |
+| Mit Pfeil verbinden | Zwei ausgewählte Karten mit einem Pfeil verbinden (⇧⌘J) | Verknüpfen (reserviert für Board-Verknüpfungen) |
+| Richtung umkehren | Anfang und Ende eines Pfeils tauschen | Umdrehen, Spiegeln |
 | Sicherung exportieren … | Alle Boards in eine Sicherung schreiben | Backup erstellen, Speichern unter |
 | Sicherung importieren … | Eine Sicherung einlesen | Wiederherstellen, Laden |
 | Hinzufügen (Import) | Boards der Sicherung zu den vorhandenen dazunehmen | Zusammenführen |

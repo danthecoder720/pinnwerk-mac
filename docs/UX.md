@@ -159,4 +159,20 @@ Abweichungen und Regeln:
   Start samt Inhalt entfernt. Darum fragt Pinnwerk vor dem Löschen einer Board-Karte mit Inhalt.
 - **Karten aufs Board in der Seitenleiste ziehen geht nicht**; stattdessen „In Board legen“.
 - **⌥⌘↑/↓** ordnen die Auswahl nach vorne/hinten; ohne Auswahl verschieben sie wie bisher die Fläche.
-- **Kein Papierkorb in der Werkzeugleiste**; er kommt mit Phase 13.
+- **Kein Papierkorb in der Werkzeugleiste**; er kommt mit Phase 14.
+
+## 10. Kreativ (Stand nach Phase 10a)
+
+- **Farben**: sechs eigene, sanfte Töne (Sand, Salbei, Himmel, Koralle, Lavendel, Rosé). Jede
+  Farbe hat eine Fläche, eine Schrift aus derselben Familie und eine kräftige Strichfarbe für
+  Pfeile und Symbole. Im Dunkelmodus sind die Flächen gedämpft, damit nichts grell leuchtet.
+  Farbe trägt nie allein Bedeutung: VoiceOver nennt sie („Notizzettel Sand“), Menüs nennen sie beim Namen.
+- **Fläche**: leicht warm getönt statt Fensterweiß, damit weiße Karten und farbige Zettel sich abheben.
+- **Werkzeugleiste**: Text · Notiz | Pfeil | Board · Spalte | Link · Bild. Jedes Werkzeug hat einen
+  eigenen Farbton, „Text“ bleibt neutral, „Notiz“ zeigt die Farbe des nächsten Zettels.
+  „Pfeil“ ist ein Werkzeug mit Zustand: hinterlegt, Fadenkreuz, Hinweis unten; Esc beendet es.
+- **Pfeile** liegen unter den Karten und verdecken nie Text. Ein ausgewählter Pfeil behält seine
+  Farbe und bekommt einen Saum in der Akzentfarbe.
+- **Boards** haben Farbe und Symbol; ohne eigene Wahl eine feste automatische Farbe.
+- Noch nicht: Stifte (10b), Pfeile mit Beschriftung, gebogene Pfeile, freie Pfeilenden.
+

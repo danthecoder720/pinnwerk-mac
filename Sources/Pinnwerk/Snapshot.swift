@@ -137,6 +137,10 @@ enum SnapshotPage: String, CaseIterable {
     case unsortiertOffen = "unsortiert-offen"
     case karteFixiert = "karte-fixiert"
     case spalteAusgewaehlt = "spalte-ausgewaehlt"
+    case kreativ = "kreativ"
+    case notizBearbeiten = "notiz-bearbeiten"
+    case pfeilAusgewaehlt = "pfeil-ausgewaehlt"
+    case pfeilWerkzeug = "pfeil-werkzeug"
 
     func prepare(_ model: AppModel) {
         let boards = model.boards()
@@ -210,6 +214,23 @@ enum SnapshotPage: String, CaseIterable {
             canvas?.show(main)
             if let card = main?.cards.first(where: { $0.kind == .column }) { canvas?.select([card.uid]) }
             focus(canvas)
+        case .kreativ, .notizBearbeiten, .pfeilAusgewaehlt, .pfeilWerkzeug:
+            // S-039 bis S-043: Notizzettel, farbige Spalte, Pfeile, farbige Boards in der Seitenleiste.
+            let creative = boards.first { $0.name == SeedData.creativeBoardName }
+            model.selectedBoard = creative?.uid
+            canvas?.show(creative)
+            let live = creative?.cards.filter { !$0.isDeleted } ?? []
+            switch self {
+            case .notizBearbeiten:
+                if let note = live.first(where: { $0.text.hasPrefix("Anna") }) { canvas?.beginEditing(note.uid) }
+            case .pfeilAusgewaehlt:
+                if let arrow = live.first(where: { $0.kind == .arrow && $0.color == CardColor.sky.rawValue }) { canvas?.select([arrow.uid]) }
+                focus(canvas)
+            case .pfeilWerkzeug:
+                canvas?.setArrowMode(true)
+            default:
+                break
+            }
         }
     }
 
@@ -244,6 +265,7 @@ enum SnapshotPage: String, CaseIterable {
         model.importRequest = nil
         model.importPhase = nil
         model.inboxOpen = false
+        if model.arrowMode { model.canvas?.setArrowMode(false) }
         if self == .boardZoom25, let canvas = model.canvas, let board = canvas.board {
             canvas.setViewport(Viewport(centerX: SeedData.mainCenter.x, centerY: SeedData.mainCenter.y, zoom: 1))
             _ = board

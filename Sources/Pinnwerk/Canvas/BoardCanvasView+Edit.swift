@@ -14,7 +14,7 @@ extension BoardCanvasView {
     /// Die Karten, wie sie jetzt sind. Fehlt eine, steht nil da.
     func snapshot(_ ids: some Sequence<UUID>) -> [UUID: CardSnapshot?] {
         var result: [UUID: CardSnapshot?] = [:]
-        for id in ids { result[id] = cards[id].map(CardSnapshot.init) }
+        for id in ids { result[id] = (cards[id] ?? arrows[id]).map(CardSnapshot.init) }
         return result
     }
 
@@ -136,7 +136,7 @@ extension BoardCanvasView {
     /// Schreibt die Auswahl in die Zwischenablage: vollständig für Pinnwerk, als reiner Text für andere Apps.
     @discardableResult
     func writeSelection(to pasteboard: NSPasteboard) -> Bool {
-        let snapshots = expanded(selection).compactMap { cards[$0].map(CardSnapshot.init) }
+        let snapshots = withArrows(expanded(selection)).compactMap { (cards[$0] ?? arrows[$0]).map(CardSnapshot.init) }
         guard !snapshots.isEmpty, let store = model?.images else { return false }
         var paths: [String: String] = [:]
         for card in snapshots where card.kind == .image && store.exists(card.imageFile) {
@@ -208,7 +208,7 @@ extension BoardCanvasView {
     @discardableResult
     func duplicateSelection() async -> [UUID] {
         guard editingID == nil, let board, let store = model?.images else { return [] }
-        let originals = expanded(selection).compactMap { cards[$0].map(CardSnapshot.init) }
+        let originals = withArrows(expanded(selection)).compactMap { (cards[$0] ?? arrows[$0]).map(CardSnapshot.init) }
         guard !originals.isEmpty else { return [] }
         let copies = CardClipboard.duplicated(originals, boardUID: board.uid, frontZ: CardGeometry.frontZ(items))
         let ids = await insertSnapshots(copies, images: store)

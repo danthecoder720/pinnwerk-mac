@@ -21,6 +21,13 @@ final class AppModel {
     /// (in Koordinaten der Fläche, oben links).
     var inboxOpen = false
     var inboxHover = false
+    /// Werkzeug „Pfeil“ ist an: Ziehen von Karte zu Karte legt Pfeile an (S-041).
+    var arrowMode = false
+    /// Farbe für neue Notizzettel: die zuletzt gewählte (S-039), über Neustarts gemerkt.
+    /// Testläufe (APP_STORE) lesen und schreiben die Einstellung nicht.
+    var noteColor: CardColor = Store.isOverridden ? .sand : CardColor.named(UserDefaults.standard.string(forKey: "noteColor") ?? "") ?? .sand {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(noteColor.rawValue, forKey: "noteColor") } }
+    }
     @ObservationIgnored var inboxFrame: CGRect = .zero
     /// Board, dessen Name gerade in der Seitenleiste bearbeitet wird (S-001, S-002).
     var renamingBoard: UUID?
@@ -135,8 +142,10 @@ final class AppModel {
 
     /// Beim Start: Unterboards, deren Board-Karte gelöscht wurde, samt Inhalt entfernen.
     /// Bis dahin bleiben sie, damit ⌘Z sie zurückholen kann.
+    /// Beim Start: verwaiste Unterboards (S-032) und hängende Pfeile (S-041) aufräumen.
     func removeOrphanBoards() {
-        BoardTree.removeOrphans(in: context)
+        let removed = BoardTree.removeOrphans(in: context) + ArrowGeometry.removeDangling(in: context)
+        if removed > 0 { scheduleSave() }
     }
 
     func board(_ uid: UUID?) -> Board? {
@@ -168,6 +177,24 @@ final class AppModel {
             scheduleSave()
         }
         return true
+    }
+
+    /// S-043: Farbe eines Boards (nil: automatisch). Board-Karten zeigen sie sofort.
+    func setColor(_ color: CardColor?, of board: Board) {
+        let raw = color?.rawValue ?? ""
+        guard board.color != raw else { return }
+        board.color = raw
+        scheduleSave()
+        canvas?.reloadCards()
+    }
+
+    /// S-043: Symbol eines Boards.
+    func setSymbol(_ symbol: String, of board: Board) {
+        let raw = symbol == BoardSymbol.standard ? "" : symbol
+        guard board.symbol != raw else { return }
+        board.symbol = raw
+        scheduleSave()
+        canvas?.reloadCards()
     }
 
     /// S-003: Rückfrage anzeigen.
@@ -219,6 +246,9 @@ final class MenuState: ObservableObject {
     /// Das gezeigte Board ist ein Unterboard (Menü „Übergeordnetes Board“).
     @Published private(set) var canGoUp = false
     func update(canGoUp: Bool) { if self.canGoUp != canGoUp { self.canGoUp = canGoUp } }
+    /// Werkzeug „Pfeil“ ist an (Häkchen bei „Pfeile ziehen“).
+    @Published private(set) var arrowMode = false
+    func update(arrowMode: Bool) { if self.arrowMode != arrowMode { self.arrowMode = arrowMode } }
 }
 
 /// Was das Link-Sheet zeigt: einen neuen Link (an `point` oder in der Mitte) oder eine

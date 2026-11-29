@@ -15,7 +15,7 @@ public enum Backup {
     public static let fileExtension = "pinnwerk-backup"
     public static let formatName = "pinnwerk-backup"
     /// Steigt, wenn sich der Aufbau von boards.json ändert. Ältere Versionen bleiben lesbar.
-    public static let formatVersion = 2
+    public static let formatVersion = 3
     static let manifestName = "boards.json"
     static let imagesFolder = "Images"
 
@@ -31,6 +31,9 @@ public enum Backup {
         public var zoom: Double
         /// Ab Version 2: Unterboard (liegt als Board-Karte in einem anderen Board).
         public var isNested: Bool = false
+        /// Ab Version 3: Farbe und Symbol des Boards.
+        public var color: String = ""
+        public var symbol: String = ""
         public var cards: [CardSnapshot]
 
         public init(_ board: Board) {
@@ -42,11 +45,13 @@ public enum Backup {
             viewportY = board.viewportY
             zoom = board.zoom
             isNested = board.isNested
+            color = board.color
+            symbol = board.symbol
             cards = board.cards.filter { !$0.isDeleted }.map(CardSnapshot.init)
                 .sorted { ($0.zIndex, $0.uid.uuidString) < ($1.zIndex, $1.uid.uuidString) }
         }
 
-        enum CodingKeys: String, CodingKey { case uid, name, sortIndex, createdAt, viewportX, viewportY, zoom, isNested, cards }
+        enum CodingKeys: String, CodingKey { case uid, name, sortIndex, createdAt, viewportX, viewportY, zoom, isNested, color, symbol, cards }
 
         /// Liest auch Sicherungen von Version 1 (ohne isNested).
         public init(from decoder: any Decoder) throws {
@@ -59,6 +64,8 @@ public enum Backup {
             viewportY = try c.decode(Double.self, forKey: .viewportY)
             zoom = try c.decode(Double.self, forKey: .zoom)
             isNested = try c.decodeIfPresent(Bool.self, forKey: .isNested) ?? false
+            color = try c.decodeIfPresent(String.self, forKey: .color) ?? ""
+            symbol = try c.decodeIfPresent(String.self, forKey: .symbol) ?? ""
             cards = try c.decode([CardSnapshot].self, forKey: .cards)
         }
     }
@@ -327,6 +334,8 @@ public enum Backup {
                 nextIndex += 1
                 board.uid = boardIDs[record.uid]!
                 board.isNested = record.isNested
+                board.color = record.color
+                board.symbol = record.symbol
                 board.createdAt = record.createdAt
                 board.viewportX = record.viewportX
                 board.viewportY = record.viewportY
@@ -338,6 +347,8 @@ public enum Backup {
                     card.uid = cardIDs[snapshot.uid]!
                     card.refBoard = snapshot.refBoard.flatMap { boardIDs[$0] ?? (mode == .replace ? $0 : nil) }
                     card.columnUID = snapshot.columnUID.flatMap { cardIDs[$0] }
+                    card.fromCard = snapshot.fromCard.flatMap { cardIDs[$0] }
+                    card.toCard = snapshot.toCard.flatMap { cardIDs[$0] }
                     if card.kind == .image {
                         // Fehlt das Bild in der Sicherung, zeigt die Karte „Bild fehlt“.
                         card.imageFile = imageMapping[snapshot.imageFile] ?? snapshot.imageFile

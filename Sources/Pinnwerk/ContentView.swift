@@ -86,7 +86,7 @@ struct ContentView: View {
     }
 
     private func deleteMessage(_ board: Board) -> String {
-        let n = board.cards.count
+        let n = BoardTree.cardCount(of: board)
         let subs = BoardTree.descendants(of: board, in: model.container.mainContext).count
         var what = n == 0 ? "Das Board wird" : n == 1 ? "Das Board und seine Karte werden" : "Das Board und seine \(n) Karten werden"
         if subs > 0 {
@@ -113,7 +113,7 @@ private struct EmptyBoardHint: View {
         }
         // Eine ruhige Fläche hinter dem Hinweis, damit das Punktraster den Text nicht kreuzt.
         .padding(Space.xl)
-        .background(Color(nsColor: .windowBackgroundColor), in: .rect(cornerRadius: Space.md))
+        .background(Color(nsColor: CardPalette.board), in: .rect(cornerRadius: Space.md))
     }
 }
 
@@ -218,12 +218,25 @@ struct BoardRow: View {
                     .help(board.name)
             }
         } icon: {
-            Image(systemName: "square.on.square")
+            // S-043: Symbol und Farbe des Boards, damit man Boards auf einen Blick findet.
+            Image(systemName: BoardSymbol.resolved(board.symbol))
+                .foregroundStyle(CardColor.forBoard(raw: board.color, id: board.uid).inkColor)
         }
         .contentShape(Rectangle())
         .simultaneousGesture(TapGesture(count: 2).onEnded { model.renamingBoard = board.uid })
         .contextMenu {
             Button("Umbenennen") { model.renamingBoard = board.uid }
+            Menu("Farbe") {
+                Button("Automatisch") { model.setColor(nil, of: board) }
+                ForEach(CardColor.allCases, id: \.self) { color in
+                    Button(color.title) { model.setColor(color, of: board) }
+                }
+            }
+            Menu("Symbol") {
+                ForEach(BoardSymbol.all, id: \.name) { item in
+                    Button(item.title, systemImage: item.name) { model.setSymbol(item.name, of: board) }
+                }
+            }
             if let canvas = model.canvas, canvas.board != nil, canvas.board?.uid != board.uid {
                 Button("Verknüpfung erstellen") { canvas.createShortcut(to: board.uid) }
             }

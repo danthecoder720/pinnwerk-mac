@@ -64,6 +64,7 @@ enum SeedData {
         if let main = model.boards().first(where: { $0.name == mainBoardName }) {
             insertOrganize(into: main, model: model)
         }
+        insertCreative(model: model, sortIndex: boards.count)
         try? context.save()
         model.selectedBoard = model.topBoards().first?.uid
     }
@@ -190,5 +191,76 @@ enum SeedData {
             add(card)
         }
         try? FileManager.default.removeItem(at: tmp)
+    }
+
+    static let creativeBoardName = "Wochenende am See"
+    static let creativeCenter = (x: 330.0, y: 200.0)
+
+    /// Kreativ (S-039 bis S-043): Notizzettel in allen Farben, eine farbige Spalte, Pfeile
+    /// in mehreren Farben, Boards mit eigener Farbe und eigenem Symbol.
+    private static func insertCreative(model: AppModel, sortIndex: Int) {
+        let context = model.container.mainContext
+        let looks: [String: (CardColor, String)] = [
+            mainBoardName: (.sky, "airplane"), "Küche": (.sand, "fork.knife"),
+            "Lesestoff": (.lavender, "book"), mediaBoardName: (.sage, "leaf"),
+        ]
+        for board in model.boards() {
+            guard let look = looks[board.name] else { continue }
+            board.color = look.0.rawValue
+            board.symbol = look.1
+        }
+        let board = Board(name: creativeBoardName, sortIndex: sortIndex)
+        board.viewportX = creativeCenter.x
+        board.viewportY = creativeCenter.y
+        board.color = CardColor.coral.rawValue
+        board.symbol = "heart"
+        context.insert(board)
+        var z = 0
+        func add(_ card: Card) -> Card {
+            card.zIndex = z
+            z += 1
+            context.insert(card)
+            card.board = board
+            return card
+        }
+        func note(_ text: String, _ color: CardColor, _ x: Double, _ y: Double, _ w: Double = 180, _ h: Double = 120) -> Card {
+            let card = Card(kind: .text, x: x, y: y, width: w, height: h)
+            card.text = text
+            card.color = color.rawValue
+            return add(card)
+        }
+        let idea = note("Idee\nWochenende am See, Zelt und Kanu mitnehmen", .sand, 0, 0, 180, 150)
+        let weather = note("Wetter prüfen: Samstag sonnig, Sonntag Regen", .sky, 290, 30)
+        let anna = note("Anna fragen, ob sie mitkommt", .coral, 300, 250, 170, 100)
+        let playlist = note("Playlist für die Fahrt", .lavender, 560, 40, 150, 90)
+        let food = note("Brot, Käse und Erdbeeren vom Markt", .rose, 560, 230, 160, 110)
+        _ = note("Sonnencreme nicht vergessen", .sage, 760, 120, 150, 90)
+        let column = add(Card(kind: .column, x: 0, y: 220, width: 220, height: 100))
+        column.text = "Packliste"
+        column.color = CardColor.sage.rawValue
+        let items = ["Schlafsack", "Gaskocher", "Taschenlampe"].enumerated().map { i, t in
+            let card = add(Card(kind: .text, x: 0, y: 0, width: 200, height: 40))
+            card.text = t
+            card.columnUID = column.uid
+            card.order = i
+            return card
+        }
+        let layout = ColumnLayout.layout(column: CGRect(x: column.x, y: column.y, width: column.width, height: 0),
+                                         members: items.map { .init(id: $0.uid, height: 40) })
+        for card in items {
+            guard let r = layout.rects[card.uid] else { continue }
+            (card.x, card.y, card.width, card.height) = (r.minX, r.minY, r.width, r.height)
+        }
+        column.height = layout.height
+        func arrow(_ a: Card, _ b: Card, _ color: CardColor?) {
+            let arrow = add(Card(kind: .arrow, x: 0, y: 0, width: 1, height: 1))
+            arrow.fromCard = a.uid
+            arrow.toCard = b.uid
+            arrow.color = color?.rawValue ?? ""
+        }
+        arrow(idea, weather, .coral)
+        arrow(idea, column, nil)
+        arrow(weather, anna, .sky)
+        arrow(playlist, food, .lavender)
     }
 }

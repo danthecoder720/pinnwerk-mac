@@ -58,8 +58,24 @@ Neues Datenmodell (Schema 2), Board-Karten, Spalten und das Fach „Unsortiert�
 | Board öffnen | 147 ms (Flächenaufbau 41 ms) |
 | Speicher bei 100 % | 91 MB |
 
-Öffnen dauert etwa 20 ms länger als in Phase 8. Gemessen wurde einmal; die Werte schwanken von Lauf zu Lauf.
+Öffnen dauert etwa 20 ms länger als in Phase 8. Gemessen wurde zweimal. die Werte schwanken von Lauf zu Lauf.
 Spalten ordnen ihre Karten nur nach einer Änderung neu, nicht beim Verschieben oder Zoomen.
+
+## Kreativ (Phase 10a)
+
+Schema 3, Farben, Pfeile. Der Messlauf hat jetzt zusätzlich 160 Pfeile und färbt jede dritte
+Textkarte als Notizzettel (500 Karten, davon 100 Bilder):
+
+| Messung | Wert |
+| --- | --- |
+| Verschieben 50 % und 10 % (alle 500 sichtbar), Zoomen 10–200 % | je 60 Bilder/s, 0 Bilder über 33 ms |
+| Hauptthread je Bild (Mittel) | 0,6–1,0 ms |
+| Board öffnen | 179–210 ms (Flächenaufbau 55 ms) |
+| Speicher bei 100 % | 89–95 MB |
+
+Pfeile sind eigene Ebenen in der Welt-Ebene und bewegen sich beim Verschieben und Zoomen mit,
+ohne neu berechnet zu werden. Neu berechnet werden nur die Pfeile an einer Karte, die man gerade
+zieht. Öffnen dauert mit den Pfeilen etwa 30 ms länger. Gemessen wurde zweimal.
 
 ## So wird gemessen
 

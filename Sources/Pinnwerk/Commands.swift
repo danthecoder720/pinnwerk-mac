@@ -12,6 +12,7 @@ struct PinnwerkCommands: Commands {
     let hasSelection: Bool
     let selectionLocked: Bool
     let canGoUp: Bool
+    let arrowMode: Bool
 
     var body: some Commands {
         SidebarCommands()
@@ -41,6 +42,9 @@ struct PinnwerkCommands: Commands {
             Button("Neue Textkarte") { model.canvas?.createTextCardInCenter() }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(!hasBoard)
+            Button("Neuer Notizzettel") { model.canvas?.use(.note) }
+                .keyboardShortcut("m", modifiers: [.command, .shift])
+                .disabled(!hasBoard)
             Button("Neues Unterboard") { model.canvas?.use(.board) }
                 .keyboardShortcut("n", modifiers: [.command, .option])
                 .disabled(!hasBoard)
@@ -53,6 +57,20 @@ struct PinnwerkCommands: Commands {
             Button("Bild hinzufügen …") { model.canvas?.chooseImages() }
                 .keyboardShortcut("b", modifiers: [.command, .shift])
                 .disabled(!hasBoard)
+            Divider()
+            Toggle("Pfeile ziehen", isOn: Binding(get: { arrowMode }, set: { model.canvas?.setArrowMode($0) }))
+                .keyboardShortcut("a", modifiers: [.command, .shift])
+                .disabled(!hasBoard)
+            Button("Mit Pfeil verbinden") { model.canvas?.connectSelection() }
+                .keyboardShortcut("j", modifiers: [.command, .shift])
+                .disabled(!hasSelection)
+            Menu("Farbe") {
+                Button("Ohne Farbe") { model.canvas?.setColor(nil) }
+                ForEach(CardColor.allCases, id: \.self) { color in
+                    Button(color.title) { model.canvas?.setColor(color) }
+                }
+            }
+            .disabled(!hasSelection)
             Divider()
             Button("Bearbeiten") {
                 if let canvas = model.canvas, canvas.selection.count == 1, let id = canvas.selection.first {

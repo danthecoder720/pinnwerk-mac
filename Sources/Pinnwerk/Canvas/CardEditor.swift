@@ -13,14 +13,15 @@ final class CardEditor: NSView, NSTextViewDelegate {
     /// Bearbeiten bleibt im Fenster nur ein Schritt „Bearbeiten“ (S-022).
     private let typingUndo = UndoManager()
 
-    init(text: String, onChange: @escaping (String) -> Void, onEnd: @escaping () -> Void) {
+    init(text: String, textColor: NSColor = .labelColor, onChange: @escaping (String) -> Void, onEnd: @escaping () -> Void) {
         self.onChange = onChange
         self.onEnd = onEnd
         textView = NSTextView(frame: .zero)
         super.init(frame: .zero)
         textView.string = text
         textView.font = .systemFont(ofSize: CardLayer.fontSize)
-        textView.textColor = .labelColor
+        textView.textColor = textColor
+        textView.insertionPointColor = textColor
         textView.drawsBackground = false
         textView.isRichText = false
         textView.allowsUndo = true

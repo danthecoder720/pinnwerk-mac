@@ -182,6 +182,7 @@ enum SelfTest {
         await editing(model, canvas)
         await backup(model, canvas)
         await organize(model, canvas)
+        await creative(model, canvas)
         menus()
         symbols()
 
@@ -379,6 +380,10 @@ enum SelfTest {
             ("Bearbeiten", "Löschen", "", []),
             ("Bearbeiten", "Alles auswählen", "a", [.command]),
             ("Karte", "Neue Textkarte", "n", [.command, .shift]),
+            ("Karte", "Neuer Notizzettel", "m", [.command, .shift]),
+            ("Karte", "Pfeile ziehen", "a", [.command, .shift]),
+            ("Karte", "Mit Pfeil verbinden", "j", [.command, .shift]),
+            ("Karte", "Farbe", "", []),
             ("Karte", "Neues Unterboard", "n", [.command, .option]),
             ("Karte", "Neue Spalte", "k", [.command, .shift]),
             ("Karte", "Neuer Link …", "l", [.command, .shift]),
@@ -414,7 +419,8 @@ enum SelfTest {
     private static func symbols() {
         let names = ["exclamationmark.triangle.fill", "info.circle", "link", "photo", "photo.badge.exclamationmark", "plus",
                      "sidebar.left", "square.on.square", "text.alignleft", "rectangle.split.1x2", "arrow.up.forward.square",
-                     "questionmark.square.dashed", "lock.fill", "tray", "tray.fill", "chevron.right", "xmark"]
+                     "questionmark.square.dashed", "lock.fill", "tray", "tray.fill", "chevron.right", "xmark", "note.text",
+                     "arrow.up.right"] + BoardSymbol.all.map(\.name)
             + BoardCanvasView.Tool.allCases.map(\.symbol)
         let missing = names.filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
         check("alle SF Symbols vorhanden", missing.isEmpty, missing.joined(separator: ", "))
@@ -932,6 +938,160 @@ enum SelfTest {
         let image = board?.cards.first { $0.kind == .image }
         check("S-015 nach Neustart ist die Bildkarte samt Bilddatei da",
               image != nil && model.images.exists(image?.imageFile ?? ""))
+    }
+
+    // MARK: Kreativ (S-039 bis S-043)
+
+    private static func creative(_ model: AppModel, _ canvas: BoardCanvasView) async {
+        let context = model.container.mainContext
+        let home = model.addBoard(rename: false)
+        model.rename(home.uid, to: "Kreativ-Test")
+        model.selectedBoard = home.uid
+        guard await waitFor({ canvas.board?.uid == home.uid }), let undo = canvas.undoManager else {
+            return check("Kreativ-Test: Fläche bereit", false)
+        }
+        canvas.window?.makeFirstResponder(canvas)
+        canvas.setViewport(Viewport(centerX: 300, centerY: 200, zoom: 1))
+        undo.removeAllActions()
+        func type(_ text: String) {
+            guard let view = canvas.window?.firstResponder as? NSTextView else { return }
+            view.insertText(text, replacementRange: view.selectedRange())
+        }
+        func text(_ t: String, _ x: Double, _ y: Double, w: Double = 160, h: Double = 60) -> Card {
+            let card = Card(kind: .text, x: x, y: y, width: w, height: h)
+            card.text = t
+            card.zIndex = CardGeometry.frontZ(canvas.items)
+            context.insert(card)
+            card.board = home
+            canvas.reloadCards()
+            return card
+        }
+        func center(_ card: Card) -> CGPoint { CGPoint(x: card.x + card.width / 2, y: card.y + card.height / 2) }
+        func arrowCount() -> Int { canvas.arrows.count }
+
+        // S-039 Notizzettel
+        model.noteColor = .sand
+        canvas.use(.note)
+        type("Einkaufen")
+        let noteID = canvas.editingID
+        canvas.endEditing()
+        let note = noteID.flatMap { canvas.card($0) }
+        check("S-039 „Notiz“ legt einen Notizzettel in Sand an, gleich zum Schreiben",
+              note?.kind == .text && note?.color == "sand" && note?.text == "Einkaufen"
+              && note.map { abs($0.width - CardGeometry.noteSize.width) < 1 } == true)
+        check("S-039 Anlegen und Schreiben sind ein Schritt „Neuer Notizzettel“", undo.undoActionName == "Neuer Notizzettel")
+        canvas.use(.note)
+        canvas.endEditing()
+        check("S-039 ein leerer Notizzettel verschwindet beim Verlassen", canvas.cardCount == 1)
+
+        // S-040 Farbe ändern, widerrufen
+        let plain = text("Ohne Farbe", 0, 300)
+        canvas.select([plain.uid])
+        canvas.setColor(.sky)
+        check("S-040 „Farbe ▸ Himmel“ färbt die Textkarte", plain.color == "sky")
+        check("S-040 die Farbe merkt sich die Notiz-Farbe", model.noteColor == .sky)
+        undo.undo()
+        check("S-040 ⌘Z nimmt die Farbe zurück", plain.color == "")
+        undo.redo()
+        check("S-040 ⇧⌘Z setzt sie wieder", plain.color == "sky")
+        canvas.select([plain.uid])
+        canvas.setColor(nil)
+        check("S-040 „Ohne Farbe“ macht wieder eine Textkarte", plain.color == "" && canvas.accessibilityLabelText(of: plain).hasPrefix("Textkarte"))
+        model.noteColor = .sand
+
+        // S-041 Pfeile ziehen
+        let a = text("Anfang", 0, 0), b = text("Ziel", 400, 0), c = text("Drittes", 400, 300)
+        canvas.use(.arrow)
+        check("S-041 Klick auf „Pfeil“ schaltet das Werkzeug ein", model.arrowMode)
+        drag(canvas, canvasFrom: center(a), to: center(b))
+        let first = canvas.arrows.values.first { $0.fromCard == a.uid && $0.toCard == b.uid }
+        check("S-041 Ziehen von Karte zu Karte legt einen Pfeil an", first != nil && arrowCount() == 1)
+        check("S-041 als ein Schritt „Pfeil“", undo.undoActionName == "Pfeil")
+        if let first, let ends = canvas.arrowEnds(first.uid) {
+            check("S-041 der Pfeil beginnt und endet am Kartenrand",
+                  abs(ends.0.x - (a.x + a.width + ArrowGeometry.gap)) < 1 && abs(ends.1.x - (b.x - ArrowGeometry.gap)) < 1,
+                  "\(ends)")
+        } else {
+            check("S-041 der Pfeil beginnt und endet am Kartenrand", false)
+        }
+        check("S-041 das Werkzeug bleibt an für weitere Pfeile", model.arrowMode)
+        drag(canvas, canvasFrom: center(a), to: CGPoint(x: 200, y: 600))
+        check("S-041 Loslassen im Leeren legt keinen Pfeil an", arrowCount() == 1)
+        drag(canvas, canvasFrom: center(a), to: center(b))
+        check("S-041 derselbe Pfeil entsteht nicht doppelt", arrowCount() == 1)
+        key(canvas, code: 53)
+        check("S-041 Esc beendet das Werkzeug", !model.arrowMode)
+        canvas.select([b.uid, c.uid])
+        canvas.connectSelection()
+        let second = canvas.arrows.values.first { $0.fromCard == b.uid && $0.toCard == c.uid }
+        check("S-041 „Mit Pfeil verbinden“ verbindet zwei Karten in Leserichtung", second != nil)
+
+        // Pfeil folgt der Karte
+        let oldEnd = first.flatMap { canvas.arrowEnds($0.uid)?.1 }
+        drag(canvas, canvasFrom: center(b), to: CGPoint(x: center(b).x + 100, y: center(b).y + 50))
+        let newEnd = first.flatMap { canvas.arrowEnds($0.uid)?.1 }
+        check("S-041 der Pfeil folgt, wenn man eine Karte verschiebt",
+              oldEnd != nil && newEnd != nil && oldEnd != newEnd && b.x > 450)
+
+        // S-042 Pfeil auswählen, färben, umkehren, löschen
+        if let first, let ends = canvas.arrowEnds(first.uid) {
+            let mid = CGPoint(x: (ends.0.x + ends.1.x) / 2, y: (ends.0.y + ends.1.y) / 2)
+            click(canvas, at: canvas.viewPoint(ofCanvas: CGPoint(x: mid.x, y: mid.y + 3)))
+            check("S-042 Klick auf den Pfeil wählt ihn aus", canvas.selection == [first.uid])
+            canvas.setColor(.coral)
+            check("S-042 „Farbe“ färbt den Pfeil", first.color == "coral")
+            canvas.reverseSelectedArrows()
+            check("S-042 „Richtung umkehren“ tauscht Anfang und Ende", first.fromCard == b.uid && first.toCard == a.uid)
+            undo.undo()
+            check("S-042 ⌘Z nimmt die Richtung zurück", first.fromCard == a.uid)
+            canvas.select([first.uid])
+            key(canvas, code: 51)
+            check("S-042 ⌫ löscht nur den Pfeil", arrowCount() == 1 && canvas.card(a.uid) != nil && canvas.card(b.uid) != nil)
+            undo.undo()
+            check("S-042 ⌘Z holt den Pfeil zurück", arrowCount() == 2 && canvas.arrowEnds(first.uid) != nil)
+            check("S-042 VoiceOver nennt den Pfeil mit seinen Karten",
+                  (canvas.accessibilityChildren() as? [NSAccessibilityElement])?.contains {
+                      $0.accessibilityLabel() == "Pfeil von „Anfang“ nach „Ziel“" } == true)
+        }
+
+        // Karte löschen nimmt ihre Pfeile mit; ⌘Z bringt beides zurück.
+        canvas.select([b.uid])
+        key(canvas, code: 51)
+        check("S-041 Löschen einer Karte löscht ihre Pfeile", arrowCount() == 0 && canvas.card(b.uid) == nil)
+        undo.undo()
+        check("S-041 ⌘Z holt Karte und Pfeile zurück", arrowCount() == 2 && canvas.card(b.uid) != nil)
+
+        // Kopieren: Pfeile zwischen kopierten Karten kommen mit.
+        canvas.select([a.uid, b.uid])
+        let copies = await canvas.duplicateSelection()
+        let copiedArrow = canvas.arrows.values.first { arrow in
+            copies.contains(arrow.uid) && arrow.fromCard.map(copies.contains) == true && arrow.toCard.map(copies.contains) == true
+        }
+        check("S-041 Duplizieren nimmt den Pfeil zwischen den Karten mit", copies.count == 3 && copiedArrow != nil && arrowCount() == 3)
+        undo.undo()
+        check("S-041 ⌘Z entfernt Kopien samt Pfeil", arrowCount() == 2)
+
+        // Fach „Unsortiert“: Pfeil unsichtbar, kommt mit der Karte zurück.
+        if let first {
+            canvas.select([b.uid])
+            canvas.moveSelectionToInbox()
+            check("S-041 liegt eine Karte im Fach, ist ihr Pfeil unsichtbar", canvas.arrowEnds(first.uid) == nil && arrowCount() == 2)
+            canvas.takeFromInbox(b.uid, at: CGPoint(x: 600, y: 100))
+            check("S-041 zurück auf der Fläche ist er wieder da", canvas.arrowEnds(first.uid) != nil)
+        }
+
+        // S-043 Board-Farbe und Symbol
+        model.setColor(.rose, of: home)
+        model.setSymbol("heart", of: home)
+        check("S-043 Farbe und Symbol eines Boards werden gespeichert", home.color == "rose" && home.symbol == "heart")
+        model.setColor(nil, of: home)
+        model.setSymbol(BoardSymbol.standard, of: home)
+        check("S-043 „Automatisch“ und „Standard“ setzen zurück", home.color == "" && home.symbol == ""
+              && CardColor.forBoard(raw: home.color, id: home.uid) == CardColor.automatic(for: home.uid))
+
+        model.saveNow()
+        check("S-041 Pfeile und Farben sind gespeichert", !context.hasChanges)
+        model.selectedBoard = model.topBoards().first?.uid
     }
 
     // MARK: Hilfen

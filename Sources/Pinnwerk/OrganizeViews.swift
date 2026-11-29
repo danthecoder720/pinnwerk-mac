@@ -12,7 +12,7 @@ struct ToolRail: View {
         VStack(spacing: Space.xs) {
             ForEach(BoardCanvasView.Tool.allCases) { tool in
                 ToolButton(tool: tool)
-                if tool == .text || tool == .column {
+                if tool == .note || tool == .arrow || tool == .column {
                     Divider().frame(width: 32).padding(.vertical, Space.xs)
                 }
             }
@@ -29,26 +29,56 @@ private struct ToolButton: View {
     let tool: BoardCanvasView.Tool
     @State private var hovering = false
 
+    /// Das Werkzeug „Pfeil“ bleibt an, bis man es beendet; dann ist es hinterlegt.
+    private var active: Bool { tool == .arrow && model.arrowMode }
+
+    /// Farbiges Symbol (Phase 10); „Notiz“ zeigt die Farbe des nächsten Zettels.
+    private var symbolColor: Color {
+        if active { return .accentColor }
+        if tool == .note { return model.noteColor.inkColor }
+        return tool.color?.inkColor ?? .primary
+    }
+
     var body: some View {
-        VStack(spacing: 2) {
+        let base = VStack(spacing: 2) {
             Image(systemName: tool.symbol)
                 .font(.system(size: 16, weight: .regular))
+                .foregroundStyle(symbolColor)
                 .frame(height: 20)
             Text(tool.title)
                 .font(.system(size: 10))
+                .foregroundStyle(.primary)
         }
-        .foregroundStyle(.primary)
         .frame(width: 48, height: 44)
-        .background(hovering ? Color.primary.opacity(0.08) : .clear, in: .rect(cornerRadius: Space.sm))
+        .background(active ? Color.accentColor.opacity(0.18) : hovering ? Color.primary.opacity(0.08) : .clear,
+                    in: .rect(cornerRadius: Space.sm))
         .contentShape(.rect)
         .onHover { hovering = $0 }
         .onTapGesture { model.canvas?.use(tool) }
-        .onDrag { NSItemProvider(object: tool.dragString as NSString) }
         .help(tool.help)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Werkzeug \(tool.title)")
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(active ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { model.canvas?.use(tool) }
+        switch tool {
+        case .arrow:
+            // Ein Pfeil lässt sich nicht ablegen, nur zwischen Karten ziehen.
+            base
+        case .note:
+            base
+                .onDrag { NSItemProvider(object: tool.dragString as NSString) }
+                .contextMenu {
+                    ForEach(CardColor.allCases, id: \.self) { color in
+                        Button(color.title) {
+                            model.noteColor = color
+                            model.canvas?.createNote(color: color)
+                        }
+                    }
+                }
+                .accessibilityAction(named: "Farbe wählen") {}
+        default:
+            base.onDrag { NSItemProvider(object: tool.dragString as NSString) }
+        }
     }
 }
 
@@ -179,12 +209,13 @@ private struct InboxRow: View {
 
     private var symbol: String {
         switch card.kind {
-        case .text: "text.alignleft"
+        case .text: card.color.isEmpty ? "text.alignleft" : "note.text"
         case .image: "photo"
         case .link: "link"
         case .board: "square.on.square"
         case .shortcut: "arrow.up.forward.square"
         case .column: "rectangle.split.1x2"
+        case .arrow: "arrow.up.right"
         }
     }
 
@@ -195,6 +226,7 @@ private struct InboxRow: View {
         case .link: LinkAddress.displayTitle(title: card.linkTitle, address: card.linkURL)
         case .board, .shortcut: card.refBoard.flatMap { model.board($0)?.name } ?? "Board"
         case .column: card.text.isEmpty ? "Spalte" : card.text
+        case .arrow: "Pfeil"
         }
     }
 }

@@ -184,7 +184,8 @@ public enum BoardTree {
     }
 
     /// Karten auf einem Board (für „12 Karten“ auf der Board-Karte).
+    /// Zahl der Karten auf einem Board, ohne Pfeile.
     public static func cardCount(of board: Board) -> Int {
-        board.cards.filter(live).count
+        board.cards.filter { live($0) && $0.kind != .arrow }.count
     }
 }

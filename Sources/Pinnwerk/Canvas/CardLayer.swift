@@ -36,6 +36,15 @@ nonisolated final class CardLayer: CALayer {
     var canResize = true { didSet { if oldValue != canResize { restyle() } } }
     /// Beim Ziehen über eine Board-Karte oder Spalte: Hier kann man loslassen (S-034, S-035).
     var isDropTarget = false { didSet { if oldValue != isDropTarget { restyle() } } }
+    /// Phase 10: Farbe der Karte (Notizzettel, farbige Spalte, Board-Karte in Board-Farbe).
+    var tint: CardColor? {
+        didSet {
+            guard oldValue != tint else { return }
+            textLayer.tint = tint
+            textLayer.setNeedsDisplay()
+            restyle()
+        }
+    }
     var isEditing = false {
         didSet {
             textLayer.isHidden = isEditing || content == .image(missing: false)
@@ -158,7 +167,9 @@ nonisolated final class CardLayer: CALayer {
         let highContrast = self.highContrast
         let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         appearance.performAsCurrentDrawingAppearance {
-            if case .column = content {
+            if let tint {
+                backgroundColor = CardPalette.fill(tint).cgColor
+            } else if case .column = content {
                 // Spalten sind ein ruhiger, leicht getönter Behälter; die Karten darin heben sich ab.
                 backgroundColor = NSColor.windowBackgroundColor.blended(withFraction: dark ? 0.08 : 0.05, of: .labelColor)?.cgColor
             } else {
@@ -170,6 +181,9 @@ nonisolated final class CardLayer: CALayer {
             } else if isSelected || isEditing {
                 borderColor = (isActive || isEditing ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).cgColor
                 borderWidth = 2 / zoom
+            } else if let tint, !highContrast {
+                borderColor = CardPalette.border(tint).cgColor
+                borderWidth = 1 / zoom
             } else {
                 borderColor = (highContrast ? NSColor.labelColor : NSColor.separatorColor).cgColor
                 borderWidth = (highContrast ? 1.5 : 1) / zoom
@@ -212,6 +226,7 @@ nonisolated final class CardLayer: CALayer {
 nonisolated final class CardTextLayer: CALayer {
     var content: CardContent = .text("")
     var appearance: NSAppearance?
+    var tint: CardColor?
     /// Nur Karten in Sichtweite zeichnen ihren Text (S-014). Ausstehendes wird nachgeholt.
     var drawingEnabled = false {
         didSet { if drawingEnabled && !oldValue && pending { setNeedsDisplay() } }
@@ -236,6 +251,7 @@ nonisolated final class CardTextLayer: CALayer {
         let other = layer as? CardTextLayer
         content = other?.content ?? .text("")
         appearance = other?.appearance
+        tint = other?.tint
         super.init(layer: layer)
     }
 
@@ -254,17 +270,17 @@ nonisolated final class CardTextLayer: CALayer {
             case .text(let text):
                 let string = NSAttributedString(string: text, attributes: [
                     .font: NSFont.systemFont(ofSize: CardLayer.fontSize),
-                    .foregroundColor: NSColor.labelColor,
+                    .foregroundColor: CardPalette.text(tint),
                 ])
                 string.draw(with: bounds, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
             case .link(let title, let domain):
                 drawLink(title: title, domain: domain)
             case .image(let missing):
                 if missing { drawMissingImage() }
-            case .board(let name, let count):
-                drawBoard(name: name, count: count)
-            case .shortcut(let name, let missing):
-                drawShortcut(name: name, missing: missing)
+            case .board(let name, let count, let symbol):
+                drawBoard(name: name, count: count, symbolName: symbol)
+            case .shortcut(let name, let missing, let color):
+                drawShortcut(name: name, missing: missing, color: color)
             case .column(let title, let empty):
                 drawColumn(title: title, empty: empty)
             }
@@ -289,7 +305,7 @@ nonisolated final class CardTextLayer: CALayer {
         let titleRect = CGRect(x: x, y: 0, width: width, height: max(bounds.height - domainHeight - 2, 16))
         NSAttributedString(string: title, attributes: [
             .font: NSFont.systemFont(ofSize: CardLayer.fontSize, weight: .semibold),
-            .foregroundColor: NSColor.labelColor,
+            .foregroundColor: CardPalette.text(tint),
         ]).draw(with: titleRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
         let used = NSAttributedString(string: title, attributes: [
             .font: NSFont.systemFont(ofSize: CardLayer.fontSize, weight: .semibold),
@@ -297,7 +313,7 @@ nonisolated final class CardTextLayer: CALayer {
         let domainRect = CGRect(x: x, y: min(ceil(used) + 2, bounds.height - domainHeight), width: width, height: domainHeight)
         NSAttributedString(string: domain, attributes: [
             .font: domainFont,
-            .foregroundColor: NSColor.secondaryLabelColor,
+            .foregroundColor: CardPalette.secondaryText(tint),
         ]).draw(with: domainRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 
@@ -316,20 +332,21 @@ nonisolated final class CardTextLayer: CALayer {
         return y + height
     }
 
-    /// Board-Karte (S-032): Symbol, Name halbfett, darunter die Zahl der Karten.
-    private func drawBoard(name: String, count: Int) {
-        if let icon = symbol("square.on.square", size: 22, color: .controlAccentColor) {
+    /// Board-Karte (S-032): Symbol des Boards in seiner Farbe (S-043), Name halbfett,
+    /// darunter die Zahl der Karten.
+    private func drawBoard(name: String, count: Int, symbolName: String) {
+        if let icon = symbol(symbolName, size: 22, color: tint.map(CardPalette.ink) ?? .controlAccentColor) {
             icon.draw(in: CGRect(origin: CGPoint(x: 0, y: 2), size: icon.size))
         }
-        let y = line(name, font: .systemFont(ofSize: CardLayer.fontSize, weight: .semibold), color: .labelColor, y: 36, lines: 2)
+        let y = line(name, font: .systemFont(ofSize: CardLayer.fontSize, weight: .semibold), color: CardPalette.text(tint), y: 36, lines: 2)
         let words = count == 0 ? "Leer" : count == 1 ? "1 Karte" : "\(count) Karten"
-        line(words, font: .systemFont(ofSize: 11), color: .secondaryLabelColor, y: min(y + 2, bounds.height - 14))
+        line(words, font: .systemFont(ofSize: 11), color: CardPalette.secondaryText(tint), y: min(y + 2, bounds.height - 14))
     }
 
-    /// Verknüpfung (S-033): Pfeil-Symbol und Name; fehlt das Board, „Board gelöscht“.
-    private func drawShortcut(name: String, missing: Bool) {
+    /// Verknüpfung (S-033): Pfeil-Symbol in der Farbe des Boards und Name; fehlt das Board, „Board gelöscht“.
+    private func drawShortcut(name: String, missing: Bool, color: CardColor?) {
         let icon = symbol(missing ? "questionmark.square.dashed" : "arrow.up.forward.square", size: 15,
-                          color: missing ? .secondaryLabelColor : .controlAccentColor)
+                          color: missing ? .secondaryLabelColor : color.map(CardPalette.ink) ?? .controlAccentColor)
         if let icon { icon.draw(in: CGRect(origin: CGPoint(x: 0, y: 1), size: icon.size)) }
         let x: CGFloat = 26
         let next = line(missing ? "Board gelöscht" : name, font: .systemFont(ofSize: CardLayer.fontSize, weight: .semibold),
@@ -341,10 +358,10 @@ nonisolated final class CardTextLayer: CALayer {
     /// Spalte (S-035): Titel oben, leer ein Hinweis in der Mitte.
     private func drawColumn(title: String, empty: Bool) {
         let font = NSFont.systemFont(ofSize: CardLayer.fontSize, weight: .semibold)
-        line(title.isEmpty ? "Titel" : title, font: font, color: title.isEmpty ? .tertiaryLabelColor : .labelColor, y: 2)
+        line(title.isEmpty ? "Titel" : title, font: font, color: title.isEmpty ? CardPalette.secondaryText(tint) : CardPalette.text(tint), y: 2)
         guard empty else { return }
         let hint = NSAttributedString(string: "Karten hierher ziehen", attributes: [
-            .font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor,
+            .font: NSFont.systemFont(ofSize: 11), .foregroundColor: CardPalette.secondaryText(tint),
         ])
         let size = hint.size()
         let bodyTop = ColumnLayout.headerHeight - 10
@@ -378,8 +395,9 @@ nonisolated enum CardContent: Equatable, Sendable {
     case text(String)
     case link(title: String, domain: String)
     case image(missing: Bool)
-    case board(name: String, count: Int)
-    case shortcut(name: String, missing: Bool)
+    case board(name: String, count: Int, symbol: String)
+    /// `color`: Farbe des Ziel-Boards für das Symbol.
+    case shortcut(name: String, missing: Bool, color: CardColor?)
     case column(title: String, empty: Bool)
 }
 

@@ -31,7 +31,7 @@ struct PinnwerkApp: App {
         .windowToolbarStyle(.unified)
         .commands { PinnwerkCommands(model: model, hasBoard: menu.hasBoard, selectedLink: menu.selectedLink,
                                             hasSelection: menu.hasSelection, selectionLocked: menu.selectionLocked,
-                                            canGoUp: menu.canGoUp) }
+                                            canGoUp: menu.canGoUp, arrowMode: menu.arrowMode) }
     }
 }
 
@@ -78,13 +78,14 @@ enum Store {
         return url.deletingLastPathComponent().appending(path: "Images", directoryHint: .isDirectory)
     }
 
-    /// Einmalig vor der Umstellung auf Schema 2 (Phase 9): Kopie der alten Datenbank in
-    /// „Sicherungen/Datenbank vor Schema 2“. Die Umstellung geht nur vorwärts.
-    static func copyBeforeSchema2() {
+    /// Einmalig vor einer Umstellung des Datenmodells (Schema 2 in Phase 9, Schema 3 in
+    /// Phase 10): Kopie der alten Datenbank in „Sicherungen/Datenbank vor Schema N“.
+    /// Die Umstellung geht nur vorwärts.
+    static func copyBefore(schema version: Int) {
         guard !isOverridden else { return }
         let fm = FileManager.default
         guard fm.fileExists(atPath: url.path) else { return }
-        let dir = url.deletingLastPathComponent().appending(path: "Sicherungen/Datenbank vor Schema 2", directoryHint: .isDirectory)
+        let dir = url.deletingLastPathComponent().appending(path: "Sicherungen/Datenbank vor Schema \(version)", directoryHint: .isDirectory)
         guard !fm.fileExists(atPath: dir.path) else { return }
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         for suffix in ["", "-wal", "-shm"] {
@@ -96,7 +97,7 @@ enum Store {
     }
 
     static func makeContainer() -> ModelContainer {
-        copyBeforeSchema2()
+        copyBefore(schema: 3)
         do {
             return try PinnwerkStore.container(at: url)
         } catch {

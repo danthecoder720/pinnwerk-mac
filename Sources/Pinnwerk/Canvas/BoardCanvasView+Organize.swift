@@ -21,11 +21,13 @@ extension BoardCanvasView {
 
     /// Die Werkzeuge der Werkzeugleiste links (S-031).
     enum Tool: String, CaseIterable, Identifiable {
-        case text, board, column, link, image
+        case text, note, arrow, board, column, link, image
         var id: String { rawValue }
         var title: String {
             switch self {
             case .text: "Text"
+            case .note: "Notiz"
+            case .arrow: "Pfeil"
             case .board: "Board"
             case .column: "Spalte"
             case .link: "Link"
@@ -35,6 +37,8 @@ extension BoardCanvasView {
         var symbol: String {
             switch self {
             case .text: "text.alignleft"
+            case .note: "note.text"
+            case .arrow: "arrow.up.right"
             case .board: "square.on.square"
             case .column: "rectangle.split.1x2"
             case .link: "link"
@@ -44,10 +48,24 @@ extension BoardCanvasView {
         var help: String {
             switch self {
             case .text: "Eine Textkarte anlegen (⇧⌘N). Zum Ablegen auf die Fläche ziehen."
+            case .note: "Einen farbigen Notizzettel anlegen (⇧⌘M). Rechtsklick wählt die Farbe."
+            case .arrow: "Pfeile zwischen Karten ziehen (⇧⌘A). Esc beendet."
             case .board: "Ein Board in diesem Board anlegen (⌥⌘N). Zum Ablegen auf die Fläche ziehen."
             case .column: "Eine Spalte anlegen, die Karten untereinander ordnet (⇧⌘K). Zum Ablegen auf die Fläche ziehen."
             case .link: "Einen Link auf das Board legen (⇧⌘L). Zum Ablegen auf die Fläche ziehen."
             case .image: "Ein Bild auf das Board holen (⇧⌘B). Zum Ablegen auf die Fläche ziehen."
+            }
+        }
+        /// Farbe des Symbols in der Werkzeugleiste (Phase 10). Text bleibt neutral.
+        var color: CardColor? {
+            switch self {
+            case .text: nil
+            case .note: .sand
+            case .arrow: .coral
+            case .board: .lavender
+            case .column: .sage
+            case .link: .sky
+            case .image: .rose
             }
         }
         /// Kennung beim Ziehen aus der Werkzeugleiste.
@@ -328,6 +346,11 @@ extension BoardCanvasView {
             card.modifiedAt = .now
             removeCardLayer(card.uid)
         }
+        // Pfeile zwischen mitwandernden Karten wandern mit (S-041).
+        for arrow in arrows.values where arrow.fromCard.map(movingIDs.contains) == true && arrow.toCard.map(movingIDs.contains) == true {
+            arrow.board = target
+            removeArrowLayer(arrow.uid)
+        }
         relayoutColumns(old)
         model?.scheduleSave()
         updateAccessibility()
@@ -520,7 +543,7 @@ extension BoardCanvasView {
     @discardableResult
     func duplicate(_ ids: [UUID], dx: Double, dy: Double, before: [UUID: CardSnapshot?]) async -> [UUID] {
         guard let board, let store = model?.images else { return [] }
-        let originals = ids.compactMap { cards[$0].map(CardSnapshot.init) }
+        let originals = withArrows(Set(ids)).compactMap { (cards[$0] ?? arrows[$0]).map(CardSnapshot.init) }
         guard !originals.isEmpty else { return [] }
         let copies = CardClipboard.offsetCopies(originals, dx: dx, dy: dy, boardUID: board.uid, frontZ: CardGeometry.frontZ(items))
         let ids = await insertSnapshots(copies, images: store)
@@ -580,6 +603,10 @@ extension BoardCanvasView {
         switch tool {
         case .text:
             if let point { createTextCard(at: CGPoint(x: point.x - 90, y: point.y - 30)) } else { createTextCardInCenter() }
+        case .note:
+            createNote(at: point)
+        case .arrow:
+            setArrowMode(model?.arrowMode != true)
         case .board:
             createBoardCard(at: point)
         case .column:

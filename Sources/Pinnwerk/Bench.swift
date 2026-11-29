@@ -25,8 +25,9 @@ enum Bench {
             let setup = CACurrentMediaTime()
             let board = makeBoard(in: model.container.mainContext, images: model.images)
             let imageCount = board.cards.filter { $0.kind == .image }.count
-            print(String(format: "BENCH Board mit %d Karten angelegt, davon %d Bilder (1600 × 1200) in %.1f s importiert",
-                         board.cards.count, imageCount, CACurrentMediaTime() - setup))
+            let arrowCount = board.cards.filter { $0.kind == .arrow }.count
+            print(String(format: "BENCH Board mit %d Karten und %d Pfeilen angelegt, davon %d Bilder (1600 × 1200) in %.1f s importiert",
+                         board.cards.count - arrowCount, arrowCount, imageCount, CACurrentMediaTime() - setup))
             print(String(format: "BENCH Speicher vor dem Öffnen: %.0f MB", memoryMB()))
 
             // Öffnen: vom Auswählen bis die Ebenen gebaut und an den Bildschirm übergeben sind.
@@ -132,6 +133,7 @@ enum Bench {
         let texts = ["Einkauf", "Hütte am See reservieren, Anzahlung bis Freitag überweisen",
                      "Idee: Regal aus alten Weinkisten bauen. Maße notieren, Holz schleifen, ölen.",
                      "Termin", "Zitat aus dem Buch\nSeite 214", "Notiz 🙂"]
+        var cards: [Card] = []
         for i in 0..<500 {
             let card = Card(kind: .text, x: Double(i % 25) * 240, y: Double(i / 25) * 150, width: 220, height: 120)
             card.text = "\(texts[i % texts.count]) · \(i + 1)"
@@ -146,9 +148,21 @@ enum Bench {
                     card.height = 120
                 }
             }
+            // Phase 10: jede dritte Textkarte ist ein Notizzettel.
+            if card.kind == .text && i % 3 == 0 { card.color = CardColor.allCases[i % CardColor.allCases.count].rawValue }
             card.zIndex = i
             context.insert(card)
             card.board = board
+            cards.append(card)
+        }
+        // Phase 10: 150 Pfeile zu den rechten Nachbarn.
+        for i in stride(from: 0, to: 500, by: 3) where i % 25 != 24 && i + 1 < cards.count {
+            let arrow = Card(kind: .arrow, x: 0, y: 0, width: 1, height: 1)
+            arrow.fromCard = cards[i].uid
+            arrow.toCard = cards[i + 1].uid
+            arrow.color = i % 2 == 0 ? CardColor.coral.rawValue : ""
+            context.insert(arrow)
+            arrow.board = board
         }
         try? context.save()
         return board

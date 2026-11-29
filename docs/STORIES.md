@@ -544,6 +544,88 @@ Status: done
 
 ---
 
+## M6 Kreativ (Phase 10)
+
+Wunsch vom 29.11.2026: mehr Farbe und Kreativität, Boards wie auf dem Beispielbild des
+Nutzers. Phase 10a: Notizzettel, Farben, Pfeile, farbige Boards. Phase 10b: Stifte.
+
+### S-039 Notizzettel
+Als Nutzer lege ich einen farbigen Notizzettel auf die Fläche und schreibe gleich darauf.
+Screens: kreativ, notiz-bearbeiten
+Depends: S-008, S-031
+Acceptance:
+- [self] „Notiz“ in der Werkzeugleiste (oder ⇧⌘M) legt einen Notizzettel in der zuletzt gewählten Farbe an, 180 × 160, gleich im Bearbeiten.
+- [self] Anlegen und Schreiben sind ein Schritt „Neuer Notizzettel“; ein leerer Zettel verschwindet beim Verlassen.
+- [snap] Sechs Farben (Sand, Salbei, Himmel, Koralle, Lavendel, Rosé), Schrift aus derselben Farbfamilie, im Dunkelmodus gedämpft.
+- [manual] Rechtsklick auf „Notiz“ legt einen Zettel in einer bestimmten Farbe an.
+UX:
+- Flow: „Notiz“ anklicken, ziehen oder ⇧⌘M → Zettel erscheint im Bearbeiten → tippen → Klick daneben oder Esc → ⌘Z widerruft
+- Surface: Werkzeug in der Werkzeugleiste; Farbe über das Kontextmenü des Werkzeugs (Rechtsklick)
+- Words: „Notiz“ (Werkzeug), „Neuer Notizzettel“ (Menü und Widerrufen), Farbnamen wie oben
+- Access: VoiceOver „Notizzettel Sand: Einkaufen“
+Abweichung: Ein Notizzettel ist eine Textkarte mit Farbe, keine eigene Kartenart. „Ohne Farbe“ macht ihn wieder zur Textkarte.
+Status: done
+
+### S-040 Kartenfarbe
+Als Nutzer gebe ich Text-, Link- und Spaltenkarten eine Farbe.
+Screens: kreativ
+Depends: S-039
+Acceptance:
+- [self] Kontextmenü und Menü „Karte ▸ Farbe“: „Ohne Farbe“ und sechs Farben; wirkt auf alle ausgewählten Karten, ein Schritt „Farbe ändern“.
+- [self] Die gewählte Farbe wird die Farbe für den nächsten Notizzettel.
+- [snap] Farbige Spalten tönen ihren Hintergrund, die Karten darin bleiben weiß.
+UX:
+- Flow: Karte(n) auswählen → Rechtsklick ▸ Farbe ▸ Sand (oder Menü Karte ▸ Farbe) → ⌘Z widerruft
+- Surface: Untermenü mit runden Farbmustern, Häkchen bei der aktuellen Farbe
+- Words: „Farbe“, „Ohne Farbe“, „Farbe ändern“
+Status: done
+
+### S-041 Pfeile zwischen Karten
+Als Nutzer verbinde ich zwei Karten mit einem Pfeil, der mitwandert, wenn ich die Karten bewege.
+Screens: kreativ, pfeil-werkzeug
+Depends: S-008
+Acceptance:
+- [self] „Pfeil“ (oder ⇧⌘A) schaltet das Werkzeug ein; Ziehen von Karte zu Karte legt einen Pfeil an; das Werkzeug bleibt an, Esc oder Klick ins Leere beendet es.
+- [self] „Mit Pfeil verbinden“ (⇧⌘J) verbindet zwei ausgewählte Karten in Leserichtung.
+- [self] Der Pfeil beginnt und endet mit 6 Punkten Abstand am Kartenrand und folgt beim Bewegen sofort.
+- [self] Loslassen im Leeren legt keinen Pfeil an; derselbe Pfeil entsteht nicht doppelt.
+- [self] Löschen einer Karte löscht ihre Pfeile; ⌘Z holt beides zurück. Duplizieren und Kopieren nehmen Pfeile zwischen den kopierten Karten mit.
+- [self] Liegt eine Karte im Fach „Unsortiert“, ist ihr Pfeil unsichtbar und kommt mit ihr zurück. Beim Start verschwinden Pfeile, deren Karte es nicht mehr gibt.
+- [unit] Geometrie, Kopien, Sicherung und Übernahme alter Daten.
+UX:
+- Flow: „Pfeil“ → Hinweis „Ziehe von einer Karte zur anderen. Esc beendet.“ → ziehen, Zielkarte leuchtet in der Akzentfarbe → loslassen → Pfeil
+- Surface: Werkzeug mit Zustand (hinterlegt, solange es an ist), Fadenkreuz als Zeiger
+- Words: „Pfeil“, „Pfeile ziehen“, „Mit Pfeil verbinden“, Hinweis „Lass den Pfeil auf einer anderen Karte los.“
+- Access: Ohne Maus über „Mit Pfeil verbinden“; VoiceOver „Pfeil von „Idee“ nach „Wetter““
+Abweichung: Pfeile verbinden in 10a nur Karten (keine freien Enden, keine Beschriftung, gerade Linie). Freies Zeichnen kommt mit den Stiften in 10b.
+Status: done
+
+### S-042 Pfeil auswählen, färben, umkehren, löschen
+Als Nutzer klicke ich einen Pfeil an und ändere ihn.
+Screens: pfeil-ausgewaehlt
+Depends: S-041
+Acceptance:
+- [self] Klick auf den Pfeil (6 Punkte Spielraum) wählt ihn aus; ⇧-Klick nimmt ihn dazu.
+- [self] Kontextmenü: „Farbe“, „Richtung umkehren“, „Löschen“; ⌫ löscht; alles mit ⌘Z.
+- [snap] Ein ausgewählter Pfeil behält seine Farbe und bekommt einen hellen Saum in der Akzentfarbe (grau, wenn die Fläche nicht den Fokus hat).
+UX:
+- Words: „Richtung umkehren“; VoiceOver-Aktionen „Richtung umkehren“, „Löschen“
+Status: done
+
+### S-043 Farbige Boards, getönte Fläche, bunte Werkzeuge
+Als Nutzer erkenne ich meine Boards an Farbe und Symbol; die App wirkt farbiger, ohne grell zu sein.
+Screens: kreativ, sidebar, unterboard
+Acceptance:
+- [self] Seitenleiste, Kontextmenü eines Boards: „Farbe ▸ Automatisch / Sand …“ und „Symbol ▸ …“ (16 Symbole). Board-Karten zeigen Farbe und Symbol ihres Boards.
+- [unit] Ohne gewählte Farbe bekommt jedes Board eine feste, aus seiner ID abgeleitete Farbe (es wird nichts in die Daten geschrieben).
+- [snap] Die Fläche ist leicht warm getönt (hell #F5F4F0, dunkel #1E1E1C); jedes Werkzeug hat einen eigenen Farbton, „Text“ bleibt neutral.
+UX:
+- Surface: Kontextmenü der Seitenleiste; „Farbe“ im Kontextmenü einer Board-Karte färbt ihr Board
+Abweichung: Farbe und Symbol eines Boards sind (wie das Umbenennen in der Seitenleiste) nicht über ⌘Z widerrufbar; man stellt sie im selben Menü zurück.
+Status: done
+
+---
+
 ## Abdeckung des Briefs
 
 | Brief / Version 1 | Stories |
@@ -559,15 +641,19 @@ Status: done
 | Qualität 500 Karten | S-014 |
 | Sicherung | S-027, S-028 |
 | Icon, Installation | S-029, S-030 |
+| Ordnen (Phase 9) | S-031 – S-038 |
+| Kreativ (Phase 10a) | S-039 – S-043 |
 
 ## Testdaten (Seed)
 Die Snapshot-Seiten zeigen nur, was die Stories erlauben: Boards mit Namen,
 Text-, Bild- und Linkkarten mit eigenem Titel, frei platziert und in der Größe
-verändert. Keine Farben, Tags oder Symbole, denn die kann man in Version 1 nicht anlegen.
+verändert. Ab Phase 9 Unterboards, Spalten, Fach „Unsortiert“; ab Phase 10a Notizzettel,
+Kartenfarben, Pfeile und Boards mit Farbe und Symbol (Board „Wochenende am See“). Keine Tags,
+denn die kann man noch nicht anlegen.
 
 ## Später
-Unterboards · Aufgabenlisten · Spalten · Verbindungslinien · Suche · Export als PDF oder Bild ·
-Kartenfarben · Linkvorschau nach ausdrücklicher Zustimmung
+Aufgabenlisten · Suche · Export als PDF oder Bild · Linkvorschau auf Knopfdruck ·
+Stifte zum Zeichnen (Phase 10b) · Pfeile mit Beschriftung und Bogen · siehe docs/research/FUNKTIONSABGLEICH.md
 
 ## Dropped
 - Konten und Anmeldung: Es gibt nur einen Nutzer.

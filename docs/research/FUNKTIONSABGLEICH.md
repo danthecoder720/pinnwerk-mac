@@ -15,21 +15,21 @@ Spalten:
 | Funktion | Pinnwerk heute | Passt? | Vorschlag für Pinnwerk |
 |---|---|---|---|
 | Notizen (Text frei auf der Fläche) | ✓ Textkarte | ✓ | bleibt |
-| Textformat: Überschriften, fett, kursiv, Listen, Zitat, Code, Text- und Markerfarbe | – | ✓ | Textkarte bekommt Formatierung (Phase 11) |
-| Lange Texte in eigenem Schreibfenster („Dokument“) | – | ✓ | Dokumentkarte, öffnet sich groß zum Schreiben; Textkarte lässt sich umwandeln (Phase 11) |
+| Textformat: Überschriften, fett, kursiv, Listen, Zitat, Code, Text- und Markerfarbe | – | ✓ | Textkarte bekommt Formatierung (Phase 12) |
+| Lange Texte in eigenem Schreibfenster („Dokument“) | – | ✓ | Dokumentkarte, öffnet sich groß zum Schreiben; Textkarte lässt sich umwandeln (Phase 12) |
 | Bilder: ziehen, einsetzen, auswählen | ✓ | ✓ | bleibt |
-| Bildunterschrift | – | ✓ | Unterschrift unter Bildkarten (Phase 12) |
-| Bild freistellen (Hintergrund entfernen) | – | ✓ | mit Apples Vision auf dem Mac, ohne Netzwerk; Original bleibt (Phase 12) |
-| Auf Bildern zeichnen, Skizzenkarte, frei auf der Fläche zeichnen | – | ✓ | Zeichenwerkzeug mit Maus/Trackpad (Phase 12) |
+| Bildunterschrift | – | ✓ | Unterschrift unter Bildkarten (Phase 13) |
+| Bild freistellen (Hintergrund entfernen) | – | ✓ | mit Apples Vision auf dem Mac, ohne Netzwerk; Original bleibt (Phase 13) |
+| Auf Bildern zeichnen, Skizzenkarte, frei auf der Fläche zeichnen | – | ✓ | Stifte (Fineliner, Marker, Leuchtstift, Radierer) auf der Fläche (Phase 10); auf Bildern zeichnen (Phase 13) |
 | Linkkarten mit Titel und Adresse | ✓ ohne Vorschau | ✓ | bleibt |
 | Linkvorschau (Bild und Beschreibung aus dem Netz) | – | ⚠ | nur nach deiner Zustimmung, siehe Entscheidung E1 |
 | Eingebettete Videos, Musik, Karten (YouTube, Spotify, Google Maps …) | – | ⚠ | siehe E1; ohne Netzwerk: Linkkarte mit passendem Symbol, öffnet im Browser |
-| Dateien (PDF, Audio, Video, Office …) | – | ✓ | Dateikarte mit Vorschaubild (Quick Look), Audio und Video lokal abspielbar (Phase 12) |
-| To-do-Listen mit Abhaken | – | ✓ | Aufgabenkarte (Phase 10) |
-| Fälligkeitsdatum mit Erinnerung | – | ✓ | Mitteilung von macOS, fragt erst beim ersten Datum nach Erlaubnis (Phase 10) |
-| Farbfelder (HEX/RGB/HSL, Farbwähler, Pipette aus einem Bild) | – | ✓ | Farbkarte; Pipette mit dem Farbwähler von macOS (Phase 10) |
-| Linien und Pfeile zwischen Karten, gebogen, mit Beschriftung, Farbe, Stärke | – | ✓ | Verbindungslinien (Phase 10) |
-| Tabellen mit Zelltypen (Zahl, Währung, Datum, Häkchen) | – | ✓ | Tabellenkarte (Phase 11); Formeln erst später |
+| Dateien (PDF, Audio, Video, Office …) | – | ✓ | Dateikarte mit Vorschaubild (Quick Look), Audio und Video lokal abspielbar (Phase 13) |
+| To-do-Listen mit Abhaken | – | ✓ | Aufgabenkarte (Phase 11) |
+| Fälligkeitsdatum mit Erinnerung | – | ✓ | Mitteilung von macOS, fragt erst beim ersten Datum nach Erlaubnis (Phase 11) |
+| Farbfelder (HEX/RGB/HSL, Farbwähler, Pipette aus einem Bild) | – | ✓ | Farbkarte; Pipette mit dem Farbwähler von macOS (Phase 11) |
+| Linien und Pfeile zwischen Karten, gebogen, mit Beschriftung, Farbe, Stärke | – | ✓ | Pfeile zwischen Karten (Phase 10) |
+| Tabellen mit Zelltypen (Zahl, Währung, Datum, Häkchen) | – | ✓ | Tabellenkarte (Phase 12); Formeln erst später |
 | Formeln in Tabellen (SUMME, MITTELWERT …) | – | ✓ | später |
 | Kommentarkarte mit Antworten, Erwähnungen, Reaktionen | – | ✗ | nur für Teams; stattdessen Kartenfarben und Labels |
 | Gleiche Notiz auf mehreren Boards, synchron | – | ✓ | später |
@@ -47,24 +47,24 @@ Spalten:
 | Nach vorne / nach hinten | ◐ Ziehen holt nach vorne | ✓ | Befehle mit ⌥⌘↑ / ⌥⌘↓ (Phase 9) |
 | Karte festsetzen (nicht verschiebbar) | – | ✓ | „Position fixieren“ (Phase 9) |
 | Duplizieren, auch mit ⌥-Ziehen | ◐ ⌘D | ✓ | ⌥-Ziehen ergänzen (Phase 9) |
-| Labels mit Farben | – | ✓ | Labels für Karten, im Informationsbereich (Phase 13) |
-| Kartenfarben | – | ✓ | wenige eigene Farben für Text-, Aufgaben- und Spaltenkarten (Phase 10) |
+| Labels mit Farben | – | ✓ | Labels für Karten, im Informationsbereich (Phase 14) |
+| Kartenfarben | – | ✓ | Notizzettel in sieben Farben, Kartenfarben (Phase 10) |
 | Verknüpfung zu einem Board an anderer Stelle | – | ✓ | Board-Verknüpfung als Karte (Phase 9) |
-| Suche über alle Boards | – | ✓ | ⌘F, Ergebnisse nach zuletzt geändert (Phase 13) |
-| Vorlagen, eigene Vorlagen aus einem Board | – | ✓ | eigene Vorlagen speichern; ein paar mitgelieferte, selbst geschrieben (Phase 13) |
+| Suche über alle Boards | – | ✓ | ⌘F, Ergebnisse nach zuletzt geändert (Phase 14) |
+| Vorlagen, eigene Vorlagen aus einem Board | – | ✓ | eigene Vorlagen speichern; ein paar mitgelieferte, selbst geschrieben (Phase 14) |
 | Zoom, Alles zeigen | ✓ | ✓ | bleibt |
-| Papierkorb mit Wiederherstellen | ◐ nur ⌘Z | ✓ | Papierkorb für Karten und Boards, 30 Tage (Phase 13) |
+| Papierkorb mit Wiederherstellen | ◐ nur ⌘Z | ✓ | Papierkorb für Karten und Boards, 30 Tage (Phase 14) |
 
 ## 3. Zeigen und Weitergeben
 
 | Funktion | Pinnwerk heute | Passt? | Vorschlag für Pinnwerk |
 |---|---|---|---|
-| Präsentationsmodus (Vollbild ohne Werkzeuge, Karte anklicken zum Vergrößern) | – | ✓ | Präsentieren (Phase 14) |
-| Export als PDF, PNG, Markdown, reiner Text | – | ✓ | Board exportieren (Phase 14) |
-| Alle Bilder/Dateien eines Boards als ZIP | – | ✓ | in „Board exportieren“ (Phase 14) |
+| Präsentationsmodus (Vollbild ohne Werkzeuge, Karte anklicken zum Vergrößern) | – | ✓ | Präsentieren (Phase 15) |
+| Export als PDF, PNG, Markdown, reiner Text | – | ✓ | Board exportieren (Phase 15) |
+| Alle Bilder/Dateien eines Boards als ZIP | – | ✓ | in „Board exportieren“ (Phase 15) |
 | Sicherung aller Daten | ✓ eigene Sicherung | ✓ | bleibt |
 | Teilen, Einladen, Rechte, Kommentare | – | ✗ | nur für dich, kein Teilen (Brief) |
-| Web-Clipper im Browser | – | ◐ | ohne Browser-Erweiterung: Bilder und Links aus dem Browser auf Pinnwerk ziehen geht schon; dazu „Zu Pinnwerk hinzufügen“ im Dienste-Menü von macOS (Phase 14) |
+| Web-Clipper im Browser | – | ◐ | ohne Browser-Erweiterung: Bilder und Links aus dem Browser auf Pinnwerk ziehen geht schon; dazu „Zu Pinnwerk hinzufügen“ im Dienste-Menü von macOS (Phase 15) |
 | iPhone-, iPad-, Web-App, Konto, Sync | – | ✗ | nur dieser Mac |
 
 ## Entscheidungen, die du treffen musst
@@ -84,11 +84,12 @@ Schema mit Migration und einen Test, dass eine Datenbank aus Version 1 ohne Verl
 | Phase | Inhalt | Warum in dieser Reihenfolge |
 |---|---|---|
 | 9 Ordnen ✓ | neues Layout (Hinzufügen-Menü, Informationsbereich, Seitenleiste als Baum, Pfadleiste), Unterboards, Board-Verknüpfungen, Karten in andere Boards ziehen, Spalten, Eingangsfach „Unsortiert“, nach vorne/hinten, fixieren, ⌥-Ziehen | Grundgerüst, auf dem alle neuen Kartenarten aufbauen; braucht als Erstes das neue Schema |
-| 10 Planen | Aufgabenkarte mit Fälligkeit und Erinnerung, Farbkarte mit Pipette, Kartenfarben, Linien und Pfeile | kleine, eigenständige Kartenarten |
-| 11 Schreiben | Textformatierung, Dokumentkarte, Tabellenkarte | betrifft den Texteditor, darum zusammen |
-| 12 Medien | Dateikarte (PDF, Audio, Video), Bildunterschrift, Bild freistellen, Zeichnen | größere Dateien, eigene Messung |
-| 13 Finden | Suche über alle Boards, Labels, Papierkorb, eigene Vorlagen | lohnt sich erst mit vielen Inhalten |
-| 14 Zeigen | Präsentieren, Board exportieren (PDF, PNG, Markdown, Text, ZIP), Dienste-Menü, Linkvorschau falls E1 ja; Gesamttest | zum Schluss, weil Export alle Kartenarten kennen muss |
+| 10 Kreativ | 10a ✓: farbige Notizzettel, Kartenfarben, Pfeile zwischen Karten, farbige Boards, getönte Fläche, bunte Werkzeug-Symbole; 10b: Stifte und Zeichnen auf der Fläche | Wunsch vom 29.11.2026: kreativer und farbiger, Boards wie auf dem Beispielbild |
+| 11 Planen | Aufgabenkarte mit Fälligkeit und Erinnerung, Farbkarte mit Pipette | kleine, eigenständige Kartenarten |
+| 12 Schreiben | Textformatierung, Dokumentkarte, Tabellenkarte | betrifft den Texteditor, darum zusammen |
+| 13 Medien | Dateikarte (PDF, Audio, Video), Bildunterschrift, Bild freistellen, Zeichnen | größere Dateien, eigene Messung |
+| 14 Finden | Suche über alle Boards, Labels, Papierkorb, eigene Vorlagen | lohnt sich erst mit vielen Inhalten |
+| 15 Zeigen | Präsentieren, Board exportieren (PDF, PNG, Markdown, Text, ZIP), Dienste-Menü, Linkvorschau falls E1 ja; Gesamttest | zum Schluss, weil Export alle Kartenarten kennen muss |
 
 
 ## Entschieden am 29.11.2026
@@ -116,4 +117,13 @@ Schema mit Migration und einen Test, dass eine Datenbank aus Version 1 ohne Verl
 Umgesetzt: Werkzeugleiste, Pfadleiste, Fach „Unsortiert“, Seitenleiste als Baum, Unterboards,
 Verknüpfungen, Karten in andere Boards (Ziehen auf eine Board-Karte, „In Board legen“), Spalten,
 Anordnen, Position fixieren, ⌥-Ziehen. Noch offen aus dem Layout: Informationsbereich rechts (⌥⌘I)
-kommt mit Phase 10, wenn es Farben und Fälligkeiten gibt; der Papierkorb mit Phase 13.
+kommt mit Phase 11, wenn es Farben und Fälligkeiten gibt; der Papierkorb mit Phase 14.
+
+## Stand nach Phase 10a
+
+Umgesetzt: Notizzettel in sechs Farben (Werkzeug „Notiz“, ⇧⌘M), Farbe für Text-, Link- und
+Spaltenkarten, Pfeile zwischen Karten (Werkzeug „Pfeil“, ⇧⌘A, „Mit Pfeil verbinden“ ⇧⌘J,
+Richtung umkehren, Farbe), Board-Farbe und -Symbol in der Seitenleiste, getönte Fläche, farbige
+Werkzeug-Symbole. Offen: Stifte und Zeichnen (10b), Pfeile mit Beschriftung oder Bogen,
+Pfeilenden frei auf der Fläche.
+
