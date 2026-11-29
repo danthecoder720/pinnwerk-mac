@@ -28,6 +28,23 @@ final class AppModel {
     var noteColor: CardColor = Store.isOverridden ? .sand : CardColor.named(UserDefaults.standard.string(forKey: "noteColor") ?? "") ?? .sand {
         didSet { if !Store.isOverridden { UserDefaults.standard.set(noteColor.rawValue, forKey: "noteColor") } }
     }
+    /// Werkzeug „Stift“ ist an: Ziehen zeichnet oder radiert (S-044, S-045).
+    var drawMode = false
+    /// Gewählter Stift oder Radierer, über Neustarts gemerkt (nicht in Testläufen).
+    var drawTool: DrawTool = Store.isOverridden ? .fineliner : DrawTool(rawValue: UserDefaults.standard.string(forKey: "drawTool") ?? "") ?? .fineliner {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(drawTool.rawValue, forKey: "drawTool") } }
+    }
+    /// Farbe je Stift (leer = ohne Farbe). Fehlt ein Stift, gilt seine Startfarbe.
+    var penColors: [String: String] = Store.isOverridden ? [:] : (UserDefaults.standard.dictionary(forKey: "penColors") as? [String: String]) ?? [:] {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(penColors, forKey: "penColors") } }
+    }
+
+    func penColor(_ pen: Pen) -> CardColor? {
+        guard let raw = penColors[pen.rawValue] else { return pen.defaultColor }
+        return CardColor.named(raw)
+    }
+
+    func setPenColor(_ color: CardColor?, for pen: Pen) { penColors[pen.rawValue] = color?.rawValue ?? "" }
     @ObservationIgnored var inboxFrame: CGRect = .zero
     /// Board, dessen Name gerade in der Seitenleiste bearbeitet wird (S-001, S-002).
     var renamingBoard: UUID?
@@ -249,6 +266,9 @@ final class MenuState: ObservableObject {
     /// Werkzeug „Pfeil“ ist an (Häkchen bei „Pfeile ziehen“).
     @Published private(set) var arrowMode = false
     func update(arrowMode: Bool) { if self.arrowMode != arrowMode { self.arrowMode = arrowMode } }
+    /// Werkzeug „Stift“ ist an (Häkchen bei „Zeichnen“).
+    @Published private(set) var drawMode = false
+    func update(drawMode: Bool) { if self.drawMode != drawMode { self.drawMode = drawMode } }
 }
 
 /// Was das Link-Sheet zeigt: einen neuen Link (an `point` oder in der Mitte) oder eine

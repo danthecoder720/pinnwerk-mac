@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import SwiftData
 import PinnwerkKit
@@ -262,5 +263,29 @@ enum SeedData {
         arrow(idea, column, nil)
         arrow(weather, anna, .sky)
         arrow(playlist, food, .lavender)
+        // Phase 10b: Striche mit allen drei Stiften (S-044).
+        func stroke(_ points: [CGPoint], _ pen: Pen, _ color: CardColor?) {
+            if let card = StrokeGeometry.card(points: points, pen: pen, color: color) { _ = add(card) }
+        }
+        let ellipse = (0...48).map { i -> CGPoint in
+            let t = Double(i) / 48 * 2 * .pi + 0.4
+            return CGPoint(x: 635 + 92 * cos(t), y: 85 + 62 * sin(t))
+        }
+        stroke(ellipse, .marker, .coral)
+        let sun = (0...32).map { i -> CGPoint in
+            let t = Double(i) / 32 * 2 * .pi
+            return CGPoint(x: 515 + 14 * cos(t), y: 6 + 14 * sin(t))
+        }
+        stroke(sun, .fineliner, nil)
+        for i in 0..<8 {
+            let t = Double(i) / 8 * 2 * .pi
+            stroke([CGPoint(x: 515 + 20 * cos(t), y: 6 + 20 * sin(t)), CGPoint(x: 515 + 28 * cos(t), y: 6 + 28 * sin(t))], .fineliner, nil)
+        }
+        stroke([CGPoint(x: 770, y: 141), CGPoint(x: 830, y: 140), CGPoint(x: 895, y: 142)], .highlighter, .sand)
+        let waves = (0...60).map { i -> CGPoint in
+            let x = 290 + Double(i) * 7
+            return CGPoint(x: x, y: 410 + 7 * sin(Double(i) / 4))
+        }
+        stroke(waves, .marker, .sky)
     }
 }

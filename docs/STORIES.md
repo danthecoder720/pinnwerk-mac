@@ -547,7 +547,7 @@ Status: done
 ## M6 Kreativ (Phase 10)
 
 Wunsch vom 29.11.2026: mehr Farbe und Kreativität, Boards wie auf dem Beispielbild des
-Nutzers. Phase 10a: Notizzettel, Farben, Pfeile, farbige Boards. Phase 10b: Stifte.
+Nutzers. Phase 10a: Notizzettel, Farben, Pfeile, farbige Boards. Phase 10b: Stifte (S-044 – S-046).
 
 ### S-039 Notizzettel
 Als Nutzer lege ich einen farbigen Notizzettel auf die Fläche und schreibe gleich darauf.
@@ -624,6 +624,52 @@ UX:
 Abweichung: Farbe und Symbol eines Boards sind (wie das Umbenennen in der Seitenleiste) nicht über ⌘Z widerrufbar; man stellt sie im selben Menü zurück.
 Status: done
 
+### S-044 Mit Stiften zeichnen
+Als Nutzer zeichne ich mit der Maus oder dem Trackpad frei auf die Fläche, auch über Karten.
+Screens: zeichnen, strich-ausgewaehlt, kreativ
+Depends: S-005
+Acceptance:
+- [self] „Stift“ in der Werkzeugleiste (oder ⇧⌘D, Menü „Karte ▸ Zeichnen“) schaltet das Zeichnen ein; Ziehen zeichnet einen Strich, auch über einer Karte; ein Klick macht einen Tupfer. Jeder Strich ist ein Schritt „Zeichnen“.
+- [self] Das Zeichnen bleibt an; Esc, „Fertig“ oder ein anderes Board beendet es. Esc während des Ziehens verwirft nur den angefangenen Strich.
+- [self] Beim Ziehen ist der Strich sofort zu sehen; der fertige liegt vor allen Karten.
+- [self] Ohne Zeichenmodus wählt ein Klick auf die Linie den Strich aus (6 Punkte Spielraum), ein Klick in die leere Fläche daneben nicht. Ein Strich lässt sich bewegen, in der Größe ändern (er streckt sich mit), färben, kopieren, duplizieren, löschen und fixieren.
+- [self] Striche zählen nicht als Karten eines Boards, kommen nicht ins Fach „Unsortiert“ oder in Spalten, und Pfeile verbinden keine Striche.
+- [unit] Punkte speichern, Rechteck und Strecken, Vereinfachen, Treffen, Kopien, Sicherung, Übernahme der Daten aus Schema 3.
+UX:
+- Flow: „Stift“ anklicken oder ⇧⌘D → Stiftleiste unten, Hinweis „Zeichne auf der Fläche. 1 bis 4 wechselt den Stift, Esc beendet.“ → ziehen → loslassen → Strich, ⌘Z widerruft → Esc oder „Fertig“
+- Surface: Werkzeug mit Zustand in der Werkzeugleiste plus schwebende Stiftleiste (Panel-Zeile der Tabelle: Werkzeug, das man beim Arbeiten offen hält)
+- Words: „Stift“, „Zeichnen“, „Fertig“, „Strich“
+- Access: Zeichnen braucht Maus oder Trackpad; Striche sind mit VoiceOver als „Strich mit Marker, Koralle“ erreichbar und per Tastatur auswählbar, verschiebbar und löschbar.
+Abweichung: Kein Druck oder Neigen eines Stifts (Grafiktablett), keine Formerkennung.
+Status: done
+
+### S-045 Radieren
+Als Nutzer lösche ich Striche, indem ich mit dem Radierer darüberfahre.
+Screens: zeichnen
+Depends: S-044
+Acceptance:
+- [self] Radierer in der Stiftleiste (oder Taste 4): Ziehen über einen Strich lässt ihn sofort verschwinden; beim Loslassen ist das ein Schritt „Radieren“, ⌘Z holt alle Striche dieses Zugs zurück.
+- [self] Der Radierer löscht keine Karten und keine fixierten Striche.
+- [manual] Der Zeiger ist ein Kreis in der Größe des Radierers.
+UX:
+- Words: „Radierer“, „Radieren“; VoiceOver „2 Striche radiert“
+Abweichung: Der Radierer löscht ganze Striche, nicht Teile davon.
+Status: done
+
+### S-046 Stift und Farbe wählen
+Als Nutzer wähle ich Fineliner, Marker oder Leuchtstift und eine Farbe dazu.
+Screens: zeichnen
+Depends: S-044
+Acceptance:
+- [self] Stiftleiste: Fineliner (2 pt), Marker (6 pt), Leuchtstift (18 pt, durchscheinend), Radierer; Tasten 1 bis 4; Menü „Karte ▸ Stift ▸ …“.
+- [self] Farben: „Ohne Farbe“ (schwarz, im Dunkelmodus weiß) und die sechs Farben. Jeder Stift merkt sich seine Farbe, auch über Neustarts (Startfarben: Fineliner ohne Farbe, Marker Koralle, Leuchtstift Sand).
+- [self] „Farbe“ im Kontextmenü färbt fertige Striche.
+- [snap] Das Symbol „Stift“ in der Werkzeugleiste zeigt die Farbe des gewählten Stifts.
+UX:
+- Surface: Stiftleiste (Glas, unten mittig), gewählter Stift hinterlegt, gewählte Farbe mit Ring; Farben ausgegraut beim Radierer
+- Words: Stiftnamen wie oben; Hilfetexte nennen die Taste, z. B. „Marker: kräftige Linie zum Hervorheben (2)“
+Status: done
+
 ---
 
 ## Abdeckung des Briefs
@@ -643,17 +689,19 @@ Status: done
 | Icon, Installation | S-029, S-030 |
 | Ordnen (Phase 9) | S-031 – S-038 |
 | Kreativ (Phase 10a) | S-039 – S-043 |
+| Stifte (Phase 10b) | S-044 – S-046 |
 
 ## Testdaten (Seed)
 Die Snapshot-Seiten zeigen nur, was die Stories erlauben: Boards mit Namen,
 Text-, Bild- und Linkkarten mit eigenem Titel, frei platziert und in der Größe
 verändert. Ab Phase 9 Unterboards, Spalten, Fach „Unsortiert“; ab Phase 10a Notizzettel,
-Kartenfarben, Pfeile und Boards mit Farbe und Symbol (Board „Wochenende am See“). Keine Tags,
+Kartenfarben, Pfeile und Boards mit Farbe und Symbol (Board „Wochenende am See“); ab Phase 10b
+Striche mit allen drei Stiften (Kreis, Sonne, Wellen, Leuchtstift). Keine Tags,
 denn die kann man noch nicht anlegen.
 
 ## Später
 Aufgabenlisten · Suche · Export als PDF oder Bild · Linkvorschau auf Knopfdruck ·
-Stifte zum Zeichnen (Phase 10b) · Pfeile mit Beschriftung und Bogen · siehe docs/research/FUNKTIONSABGLEICH.md
+Pfeile mit Beschriftung und Bogen · Teile von Strichen radieren · Formen erkennen · siehe docs/research/FUNKTIONSABGLEICH.md
 
 ## Dropped
 - Konten und Anmeldung: Es gibt nur einen Nutzer.

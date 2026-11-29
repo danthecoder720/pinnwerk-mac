@@ -19,6 +19,8 @@ nonisolated final class CardLayer: CALayer {
     private let lockLayer = CALayer()
     /// Nur bei Bildkarten: das Bild, randlos in die Karte eingepasst.
     private var imageLayer: CALayer?
+    /// Nur bei Strichen: der Strich als Pfad, ohne Kartenfläche, Rand und Schatten (S-044).
+    private var strokeLayer: CAShapeLayer?
 
     /// Was die Karte zeigt. Text- und Linkkarten zeichnen ihn, Bildkarten zeigen ihr Bild.
     private(set) var content: CardContent = .text("")
@@ -47,7 +49,7 @@ nonisolated final class CardLayer: CALayer {
     }
     var isEditing = false {
         didSet {
-            textLayer.isHidden = isEditing || content == .image(missing: false)
+            textLayer.isHidden = isEditing || content == .image(missing: false) || content.isStroke
             restyle()
         }
     }
@@ -91,7 +93,21 @@ nonisolated final class CardLayer: CALayer {
         guard content != self.content else { return }
         self.content = content
         textLayer.content = content
-        textLayer.isHidden = isEditing || content == .image(missing: false)
+        textLayer.isHidden = isEditing || content == .image(missing: false) || content.isStroke
+        if content.isStroke, strokeLayer == nil {
+            let layer = CAShapeLayer()
+            layer.anchorPoint = .zero
+            layer.fillColor = nil
+            layer.lineCap = .round
+            layer.lineJoin = .round
+            layer.actions = ["path": NSNull(), "strokeColor": NSNull(), "bounds": NSNull(), "position": NSNull(), "lineWidth": NSNull()]
+            insertSublayer(layer, below: handleLayer)
+            strokeLayer = layer
+        }
+        if content.isStroke {
+            layoutStroke()
+            restyle()
+        }
         textLayer.frame = textFrame
         textLayer.setNeedsDisplay()
         if case .image = content {
@@ -130,7 +146,17 @@ nonisolated final class CardLayer: CALayer {
                             cornerHeight: Self.cornerRadius, transform: nil)
         textLayer.frame = textFrame
         imageLayer?.frame = bounds
+        layoutStroke()
         layoutHandle()
+    }
+
+    /// Der Strich folgt dem Kartenrechteck: Verschieben bewegt ihn, Größe ändern streckt ihn.
+    private func layoutStroke() {
+        guard let strokeLayer, case .stroke(let pen, _, let points) = content else { return }
+        strokeLayer.frame = bounds
+        let local = StrokeGeometry.points(points, in: CGRect(origin: .zero, size: bounds.size), pen: pen)
+        strokeLayer.path = StrokeGeometry.path(through: local)
+        strokeLayer.lineWidth = pen.width
     }
 
     /// Ränder und Griff bleiben auf dem Bildschirm gleich dick, egal bei welcher Zoomstufe.
@@ -166,6 +192,21 @@ nonisolated final class CardLayer: CALayer {
         let appearance = appearance ?? NSAppearance.currentDrawing()
         let highContrast = self.highContrast
         let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        if case .stroke(let pen, let color, _) = content {
+            // Ein Strich hat keine Kartenfläche; ausgewählt zeigt er einen dünnen Rahmen.
+            appearance.performAsCurrentDrawingAppearance {
+                backgroundColor = nil
+                shadowOpacity = 0
+                strokeLayer?.strokeColor = CardPalette.pen(color).withAlphaComponent(pen.opacity).cgColor
+                borderColor = (isActive ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).withAlphaComponent(0.8).cgColor
+                borderWidth = isSelected ? 1 / zoom : 0
+                handleLayer.fillColor = (isActive ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).cgColor
+            }
+            handleLayer.isHidden = !isSelected || isLocked || !canResize
+            lockLayer.isHidden = !isLocked
+            return
+        }
+        shadowOpacity = 1
         appearance.performAsCurrentDrawingAppearance {
             if let tint {
                 backgroundColor = CardPalette.fill(tint).cgColor
@@ -283,6 +324,8 @@ nonisolated final class CardTextLayer: CALayer {
                 drawShortcut(name: name, missing: missing, color: color)
             case .column(let title, let empty):
                 drawColumn(title: title, empty: empty)
+            case .stroke:
+                break
             }
         }
         NSGraphicsContext.current = previous
@@ -399,6 +442,10 @@ nonisolated enum CardContent: Equatable, Sendable {
     /// `color`: Farbe des Ziel-Boards für das Symbol.
     case shortcut(name: String, missing: Bool, color: CardColor?)
     case column(title: String, empty: Bool)
+    /// Phase 10b: ein Strich (S-044). `points` liegen bezogen auf die Karte (0 bis 1).
+    case stroke(pen: Pen, color: CardColor?, points: [CGPoint])
+
+    var isStroke: Bool { if case .stroke = self { true } else { false } }
 }
 
 /// Das dezente Punktraster der Fläche (S-005). Ohne Zeichnen: Ein einziger Punkt wird von

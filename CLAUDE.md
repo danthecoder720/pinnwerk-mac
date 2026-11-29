@@ -13,7 +13,7 @@ SwiftData database and no server.
 - Fragen, bevor etwas installiert, eine fremde Bibliothek eingebaut, fremde Dateien gelöscht oder etwas hochgeladen oder veröffentlicht wird.
 - Offen sagen, was ungetestet ist.
 - Die App macht keine Netzwerkzugriffe ohne Daniels ausdrückliche Zustimmung. Zugestimmt (2026-11-29): Linkvorschau **nur auf Knopfdruck je Linkkarte** („Vorschau laden“), dann genau diese eine Adresse. Keine eingebetteten Player, kein Abruf beim Öffnen eines Boards.
-- Kein Datenverlust: Das Schema ist versioniert (`Sources/PinnwerkKit/Schema.swift`). Ein veröffentlichtes `SchemaVn` wird nie geändert. Jede Änderung bekommt ein neues Schema und eine Migrationsstufe samt Test. Aktuell: Schema 3 (Phase 10a: Farben, Board-Symbol, Pfeile), Tests `migratesV1Store` (OrganizeTests) und `migratesV2Store` (CreativeTests). Vor dem ersten Öffnen mit neuem Schema legt `Store.copyBefore(schema:)` eine Kopie unter „Sicherungen“ ab. Neue Felder auch in `CardSnapshot` (mit `decodeIfPresent`) und in der Sicherung nachziehen.
+- Kein Datenverlust: Das Schema ist versioniert (`Sources/PinnwerkKit/Schema.swift`). Ein veröffentlichtes `SchemaVn` wird nie geändert. Jede Änderung bekommt ein neues Schema und eine Migrationsstufe samt Test. Aktuell: Schema 4 (Phase 10b: Striche mit `pen` und `ink`), Tests `migratesV1Store` (OrganizeTests), `migratesV2Store` (CreativeTests) und `migratesV3Store` (DrawingTests). Vor dem ersten Öffnen mit neuem Schema legt `Store.copyBefore(schema:)` eine Kopie unter „Sicherungen“ ab. Neue Felder auch in `CardSnapshot` (mit `decodeIfPresent`) und in der Sicherung nachziehen.
 - Unterboards: Das übergeordnete Board ergibt sich aus der Board-Karte, die darauf zeigt (`BoardTree`), nicht aus einem eigenen Feld. Schritte über mehrere Karten (Spalten, In Board legen, Unsortiert) mit `trackAll()` / `registerDiff()` eintragen.
 - Tests nur mit eigener Testdatenbank (Arbeitsspeicher oder `/tmp`), nie mit `~/Library/Application Support/Pinnwerk/`.
 - Nur für diesen Mac: kein App Store, kein Developer Program, keine Notarisierung. Signatur ad hoc („Sign to Run Locally“), Installation nach `~/Applications`.
@@ -80,3 +80,7 @@ The bama plugin has a skill for each step: `mac-design` (design rules),
 - Pfeile ohne Karten bleiben während der Sitzung für ⌘Z liegen (unsichtbar) und werden beim Start von `ArrowGeometry.removeDangling(in:)` gelöscht.
 - Farben: Name in `CardColor` (Kit), Farbwerte nur in `CardPalette` (App). Das alte `Palette` in Theme.swift ist die Akzentfarbe.
 
+### Striche (Phase 10b)
+- Ein Strich ist eine `Card` mit `kind == .stroke`, `pen` (Pen.rawValue) und `ink` (Punkte bezogen auf das Kartenrechteck, `StrokeGeometry.encode`). Er liegt in `cards`/`layers` wie jede Karte; `CardLayer` zeichnet ihn ohne Fläche.
+- Treffer immer über `topmost(at:)` (BoardCanvasView+Drawing.swift), nie direkt über `CardGeometry.topmost`: Striche zählen nur auf ihrer Linie. Für Pfeile `topmost(at:strokes: false)`.
+- Striche kommen nicht ins Fach, nicht in Spalten, nicht in Kartenzählungen (`BoardTree.cardCount`).

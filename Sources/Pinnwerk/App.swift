@@ -31,7 +31,7 @@ struct PinnwerkApp: App {
         .windowToolbarStyle(.unified)
         .commands { PinnwerkCommands(model: model, hasBoard: menu.hasBoard, selectedLink: menu.selectedLink,
                                             hasSelection: menu.hasSelection, selectionLocked: menu.selectionLocked,
-                                            canGoUp: menu.canGoUp, arrowMode: menu.arrowMode) }
+                                            canGoUp: menu.canGoUp, arrowMode: menu.arrowMode, drawMode: menu.drawMode) }
     }
 }
 
@@ -78,8 +78,8 @@ enum Store {
         return url.deletingLastPathComponent().appending(path: "Images", directoryHint: .isDirectory)
     }
 
-    /// Einmalig vor einer Umstellung des Datenmodells (Schema 2 in Phase 9, Schema 3 in
-    /// Phase 10): Kopie der alten Datenbank in „Sicherungen/Datenbank vor Schema N“.
+    /// Einmalig vor einer Umstellung des Datenmodells (Schema 2 in Phase 9, Schema 3 in Phase 10a, Schema 4 in
+    /// Phase 10b): Kopie der alten Datenbank in „Sicherungen/Datenbank vor Schema N“.
     /// Die Umstellung geht nur vorwärts.
     static func copyBefore(schema version: Int) {
         guard !isOverridden else { return }
@@ -97,7 +97,7 @@ enum Store {
     }
 
     static func makeContainer() -> ModelContainer {
-        copyBefore(schema: 3)
+        copyBefore(schema: 4)
         do {
             return try PinnwerkStore.container(at: url)
         } catch {

@@ -149,7 +149,7 @@ func backupKeepsColorsAndArrows() throws {
     let manifest = try Backup.manifest(from: context)
     let data = try JSONEncoder().encode(manifest)
     let decoded = try JSONDecoder().decode(Backup.Manifest.self, from: data)
-    #expect(decoded.version == 3)
+    #expect(decoded.version == Backup.formatVersion)
     let result = try Backup.apply(decoded, imageMapping: [:], mode: .add, in: context)
     let copy = try #require(CardHistory.board(result.boardIDs[0], in: context))
     #expect(copy.uid != board.uid && copy.color == "rose" && copy.symbol == "heart")

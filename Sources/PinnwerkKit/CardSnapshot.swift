@@ -26,6 +26,9 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
     public var color: String = ""
     public var fromCard: UUID? = nil
     public var toCard: UUID? = nil
+    /// Ab Schema 4 (Phase 10b): Stift und Punkte eines Strichs.
+    public var pen: String = ""
+    public var ink: Data = Data()
 
     public init(_ card: Card) {
         uid = card.uid
@@ -50,6 +53,8 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         color = card.color
         fromCard = card.fromCard
         toCard = card.toCard
+        pen = card.pen
+        ink = card.ink
     }
 
     /// Liest auch Karten aus Sicherungen und der Zwischenablage von Version 1, ohne die neuen Felder.
@@ -77,6 +82,8 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         color = try c.decodeIfPresent(String.self, forKey: .color) ?? ""
         fromCard = try c.decodeIfPresent(UUID.self, forKey: .fromCard)
         toCard = try c.decodeIfPresent(UUID.self, forKey: .toCard)
+        pen = try c.decodeIfPresent(String.self, forKey: .pen) ?? ""
+        ink = try c.decodeIfPresent(Data.self, forKey: .ink) ?? Data()
     }
 
     public var kind: CardKind { CardKind(rawValue: kindRaw) ?? .text }
@@ -104,6 +111,8 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         if card.color != color { card.color = color }
         if card.fromCard != fromCard { card.fromCard = fromCard }
         if card.toCard != toCard { card.toCard = toCard }
+        if card.pen != pen { card.pen = pen }
+        if card.ink != ink { card.ink = ink }
     }
 }
 
@@ -193,7 +202,7 @@ public enum CardClipboard {
                 let title = card.linkTitle.trimmingCharacters(in: .whitespacesAndNewlines)
                 return title.isEmpty ? card.linkURL : "\(title)\n\(card.linkURL)"
             case .column, .board: return card.text.isEmpty ? nil : card.text
-            case .image, .shortcut, .arrow: return nil
+            case .image, .shortcut, .arrow, .stroke: return nil
             }
         }.joined(separator: "\n\n")
     }

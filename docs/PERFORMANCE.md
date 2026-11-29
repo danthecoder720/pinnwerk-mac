@@ -77,6 +77,22 @@ Pfeile sind eigene Ebenen in der Welt-Ebene und bewegen sich beim Verschieben un
 ohne neu berechnet zu werden. Neu berechnet werden nur die Pfeile an einer Karte, die man gerade
 zieht. Öffnen dauert mit den Pfeilen etwa 30 ms länger. Gemessen wurde zweimal.
 
+## Stifte (Phase 10b)
+
+Schema 4, Striche. Der Messlauf hat zusätzlich 100 Striche mit je 80 Punkten (alle drei Stifte),
+neben 500 Karten (100 Bilder) und 160 Pfeilen:
+
+| Messung | Wert |
+| --- | --- |
+| Verschieben 50 % und 10 % (alle sichtbar), Zoomen 10–200 % | je 60 Bilder/s, 0 Bilder über 33 ms |
+| Hauptthread je Bild (Mittel) | 0,7–1,3 ms |
+| Board öffnen | 227 ms (Flächenaufbau 87 ms) |
+| Speicher bei 100 % | 96 MB |
+
+Ein Strich ist eine CAShapeLayer in seiner Karte. Verschieben und Zoomen rechnen ihn nicht neu.
+Sein Pfad wird nur beim Laden und bei Größenänderung gebaut; das macht das Öffnen etwa 30 ms
+langsamer. Während man zeichnet, wird nur die Vorschau neu gebaut. Gemessen wurde einmal.
+
 ## So wird gemessen
 
 ```bash

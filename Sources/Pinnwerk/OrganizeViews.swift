@@ -12,7 +12,7 @@ struct ToolRail: View {
         VStack(spacing: Space.xs) {
             ForEach(BoardCanvasView.Tool.allCases) { tool in
                 ToolButton(tool: tool)
-                if tool == .note || tool == .arrow || tool == .column {
+                if tool == .note || tool == .pen || tool == .column {
                     Divider().frame(width: 32).padding(.vertical, Space.xs)
                 }
             }
@@ -30,12 +30,13 @@ private struct ToolButton: View {
     @State private var hovering = false
 
     /// Das Werkzeug „Pfeil“ bleibt an, bis man es beendet; dann ist es hinterlegt.
-    private var active: Bool { tool == .arrow && model.arrowMode }
+    private var active: Bool { (tool == .arrow && model.arrowMode) || (tool == .pen && model.drawMode) }
 
     /// Farbiges Symbol (Phase 10); „Notiz“ zeigt die Farbe des nächsten Zettels.
     private var symbolColor: Color {
         if active { return .accentColor }
         if tool == .note { return model.noteColor.inkColor }
+        if tool == .pen { return model.drawTool.pen.flatMap(model.penColor)?.inkColor ?? .primary }
         return tool.color?.inkColor ?? .primary
     }
 
@@ -61,8 +62,8 @@ private struct ToolButton: View {
         .accessibilityAddTraits(active ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { model.canvas?.use(tool) }
         switch tool {
-        case .arrow:
-            // Ein Pfeil lässt sich nicht ablegen, nur zwischen Karten ziehen.
+        case .arrow, .pen:
+            // Pfeile zieht man zwischen Karten, Striche zeichnet man: nichts zum Ablegen.
             base
         case .note:
             base
@@ -216,6 +217,7 @@ private struct InboxRow: View {
         case .shortcut: "arrow.up.forward.square"
         case .column: "rectangle.split.1x2"
         case .arrow: "arrow.up.right"
+        case .stroke: "scribble"
         }
     }
 
@@ -227,6 +229,7 @@ private struct InboxRow: View {
         case .board, .shortcut: card.refBoard.flatMap { model.board($0)?.name } ?? "Board"
         case .column: card.text.isEmpty ? "Spalte" : card.text
         case .arrow: "Pfeil"
+        case .stroke: "Strich"
         }
     }
 }
@@ -256,5 +259,86 @@ struct BoardNode: View {
                 set: { open in
                     if open { model.expandedBoards.insert(board.uid) } else { model.expandedBoards.remove(board.uid) }
                 })
+    }
+}
+
+/// Stiftleiste unten auf der Fläche, solange das Werkzeug „Stift“ an ist (S-044 bis S-046):
+/// drei Stifte, der Radierer, die Farben des gewählten Stifts und „Fertig“.
+/// Schwebende Leiste statt Sheet, weil man sie beim Zeichnen immer wieder braucht.
+struct DrawPalette: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let tool = model.drawTool
+        let current = tool.pen.flatMap(model.penColor)
+        HStack(spacing: Space.xs) {
+            ForEach(DrawTool.allCases) { item in
+                DrawToolButton(tool: item, selected: item == tool,
+                               color: item.pen.flatMap(model.penColor))
+            }
+            Divider().frame(height: 24).padding(.horizontal, Space.xs)
+            ForEach([CardColor?.none] + CardColor.allCases.map(Optional.some), id: \.self) { color in
+                ColorDot(color: color, selected: tool.pen != nil && color == current) {
+                    model.canvas?.choosePenColor(color)
+                }
+            }
+            .disabled(tool.pen == nil)
+            .opacity(tool.pen == nil ? 0.35 : 1)
+            Divider().frame(height: 24).padding(.horizontal, Space.xs)
+            Button("Fertig") { model.canvas?.setDrawMode(false) }
+                .help("Zeichnen beenden (Esc)")
+        }
+        .padding(.horizontal, Space.sm)
+        .padding(.vertical, Space.xs)
+        .glassEffect(.regular, in: .capsule)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Stifte")
+    }
+}
+
+private struct DrawToolButton: View {
+    @Environment(AppModel.self) private var model
+    let tool: DrawTool
+    let selected: Bool
+    let color: CardColor?
+    @State private var hovering = false
+
+    var body: some View {
+        Image(systemName: tool.symbol)
+            .font(.system(size: 15))
+            .foregroundStyle(selected ? Color.accentColor : tool.pen == nil ? Color.primary : color?.inkColor ?? .primary)
+            .frame(width: 32, height: 28)
+            .background(selected ? Color.accentColor.opacity(0.18) : hovering ? Color.primary.opacity(0.08) : .clear,
+                        in: .rect(cornerRadius: Space.sm))
+            .contentShape(.rect)
+            .onHover { hovering = $0 }
+            .onTapGesture { model.canvas?.chooseDrawTool(tool) }
+            .help(tool.help)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(tool.title)
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { model.canvas?.chooseDrawTool(tool) }
+    }
+}
+
+/// Ein Farbtupfer in der Stiftleiste; „ohne Farbe“ ist schwarz bzw. im Dunkelmodus weiß.
+private struct ColorDot: View {
+    @Environment(\.colorScheme) private var scheme
+    let color: CardColor?
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Circle()
+                .fill(color.map { Color(nsColor: CardPalette.pen($0)) } ?? (scheme == .dark ? .white : .black))
+                .frame(width: 16, height: 16)
+                .padding(Space.xs)
+                .overlay(Circle().strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .help(color.map { "Farbe \($0.title)" } ?? "Ohne Farbe (schwarz, im Dunkelmodus weiß)")
+        .accessibilityLabel(color?.title ?? "Ohne Farbe")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

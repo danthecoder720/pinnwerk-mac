@@ -24,6 +24,11 @@ final class BoardCanvasView: NSView {
     var arrowLayers: [UUID: ArrowLayer] = [:]
     /// Vorschau beim Aufziehen eines Pfeils.
     let connectPreview = ArrowLayer(uid: UUID())
+    /// Zeichnen (S-044): der Strich, solange man zieht, und seine Punkte auf der Fläche.
+    let drawPreview = CAShapeLayer()
+    var drawingPoints: [CGPoint]?
+    /// Radieren (S-045): letzter Punkt und die Striche, über die der Radierer schon fuhr.
+    var erasing: (last: CGPoint, hit: Set<UUID>)?
     var selection: Set<UUID> = [] { didSet { selectionChanged(from: oldValue) } }
     private(set) var editingID: UUID?
     private var editor: CardEditor?
@@ -102,6 +107,13 @@ final class BoardCanvasView: NSView {
         layer?.addSublayer(insertionLine)
         connectPreview.isHidden = true
         world.addSublayer(connectPreview)
+        drawPreview.isHidden = true
+        drawPreview.fillColor = nil
+        drawPreview.lineCap = .round
+        drawPreview.lineJoin = .round
+        drawPreview.zPosition = 999_000
+        drawPreview.actions = ["path": NSNull(), "strokeColor": NSNull(), "hidden": NSNull(), "lineWidth": NSNull()]
+        world.addSublayer(drawPreview)
         registerForDraggedTypes([.fileURL, .URL, .png, .tiff, .string, Self.jpegType, Self.heicType])
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
@@ -130,6 +142,7 @@ final class BoardCanvasView: NSView {
         arrowLayers = [:]
         culledAt = nil
         if model?.arrowMode == true { setArrowMode(false) }
+        if model?.drawMode == true { setDrawMode(false) }
         if let board {
             viewport = Viewport(centerX: board.viewportX, centerY: board.viewportY, zoom: board.zoom)
             // Gelöschte Karten bleiben bis zum Speichern in der Liste des Boards; sie gehören nicht auf die Fläche.
@@ -239,6 +252,8 @@ final class BoardCanvasView: NSView {
             .column(title: card.text, empty: !cards.values.contains { $0.columnUID == card.uid })
         case .arrow:
             .text("")
+        case .stroke:
+            .stroke(pen: Pen.named(card.pen), color: CardColor.named(card.color), points: StrokeGeometry.decode(card.ink))
         }
     }
 
@@ -247,7 +262,7 @@ final class BoardCanvasView: NSView {
         switch card.kind {
         case .text, .link, .column: CardColor.named(card.color)
         case .board: target(of: card).map { CardColor.forBoard(raw: $0.color, id: $0.uid) }
-        case .image, .shortcut, .arrow: nil
+        case .image, .shortcut, .arrow, .stroke: nil
         }
     }
 
@@ -498,10 +513,15 @@ final class BoardCanvasView: NSView {
             NSCursor.closedHand.set()
             return
         }
-        let hit = CardGeometry.topmost(at: p, in: items)
+        // S-044: Mit dem Werkzeug „Stift“ zeichnet man überall, auch über Karten.
+        if model?.drawMode == true {
+            beginDraw(at: p)
+            return
+        }
+        let hit = topmost(at: p)
         // S-041: Mit dem Werkzeug „Pfeil“ zieht man von Karte zu Karte; Klick ins Leere beendet es.
         if model?.arrowMode == true {
-            if let hit {
+            if let hit = topmost(at: p, strokes: false) {
                 selection = []
                 drag = .connect(from: hit, over: nil)
                 showConnectPreview(from: hit, to: p, over: nil)
@@ -558,6 +578,10 @@ final class BoardCanvasView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if isDrawing {
+            continueDraw(to: canvasPoint(event))
+            return
+        }
         guard let drag else { return }
         switch drag {
         case .pan(let last):
@@ -604,13 +628,17 @@ final class BoardCanvasView: NSView {
             CATransaction.commit()
         case .connect(let from, _):
             let p = canvasPoint(event)
-            let over = CardGeometry.topmost(at: p, in: items).flatMap { $0 == from ? nil : $0 }
+            let over = topmost(at: p, strokes: false).flatMap { $0 == from ? nil : $0 }
             showConnectPreview(from: from, to: p, over: over)
             self.drag = .connect(from: from, over: over)
         }
     }
 
     override func mouseUp(with event: NSEvent) {
+        if isDrawing {
+            endDraw()
+            return
+        }
         defer { drag = nil }
         guard let drag else { return }
         switch drag {
@@ -671,7 +699,8 @@ final class BoardCanvasView: NSView {
 
     override func rightMouseDown(with event: NSEvent) {
         let p = canvasPoint(event)
-        if let hit = CardGeometry.topmost(at: p, in: items) {
+        if model?.drawMode == true { return }
+        if let hit = topmost(at: p) {
             if !selection.contains(hit) { selection = [hit] }
         } else if let arrow = arrowHit(at: p), !selection.contains(arrow) {
             selection = [arrow]
@@ -682,7 +711,8 @@ final class BoardCanvasView: NSView {
     override func menu(for event: NSEvent) -> NSMenu? {
         let p = canvasPoint(event)
         let menu = NSMenu()
-        if let hit = CardGeometry.topmost(at: p, in: items), let card = cards[hit] {
+        if model?.drawMode == true { return nil }
+        if let hit = topmost(at: p), let card = cards[hit] {
             switch card.kind {
             case .text:
                 menu.addItem(withTitle: "Bearbeiten", action: #selector(editSelectedMenu(_:)), keyEquivalent: "")
@@ -711,7 +741,7 @@ final class BoardCanvasView: NSView {
                 open.isEnabled = target(of: card) != nil
             case .column:
                 menu.addItem(withTitle: "Titel bearbeiten", action: #selector(editSelectedMenu(_:)), keyEquivalent: "").representedObject = hit
-            case .arrow:
+            case .arrow, .stroke:
                 break
             }
             addCreativeItems(to: menu)
@@ -731,11 +761,12 @@ final class BoardCanvasView: NSView {
             // „Neu“ an der Klickstelle: alle Werkzeuge der Werkzeugleiste.
             let new = NSMenu()
             for tool in Tool.allCases {
-                if tool == .arrow { continue }
+                if tool == .arrow || tool == .pen { continue }
                 let title = switch tool {
                 case .text: "Textkarte"
                 case .note: "Notizzettel"
                 case .arrow: "Pfeil"
+                case .pen: "Stift"
                 case .board: "Board"
                 case .column: "Spalte"
                 case .link: "Link …"
@@ -805,7 +836,7 @@ final class BoardCanvasView: NSView {
         case 36, 76: // Return, Enter
             if selection.count == 1, let id = selection.first { beginEditing(id) }
         case 53: // Esc
-            if model?.arrowMode == true { setArrowMode(false) } else { selection = [] }
+            if isDrawing { cancelDrawing() } else if model?.drawMode == true { setDrawMode(false) } else if model?.arrowMode == true { setArrowMode(false) } else { selection = [] }
         case 48: // Tab: zur Seitenleiste und zurück (S-026)
             if flags.contains(.shift) { window?.selectPreviousKeyView(self) } else { window?.selectNextKeyView(self) }
         case 51, 117: // Löschtaste, Entf
@@ -851,6 +882,12 @@ final class BoardCanvasView: NSView {
                 moveSelection(dx: dir.0 * step, dy: dir.1 * step)
             }
         default:
+            // S-044: Im Zeichenmodus wechseln 1 bis 4 den Stift.
+            if model?.drawMode == true, flags.isEmpty,
+               let tool = DrawTool.allCases.first(where: { $0.key == event.charactersIgnoringModifiers }) {
+                chooseDrawTool(tool)
+                return
+            }
             super.keyDown(with: event)
         }
     }
@@ -886,7 +923,7 @@ final class BoardCanvasView: NSView {
     @objc func delete(_ sender: Any?) { deleteSelection() }
 
     override func cancelOperation(_ sender: Any?) {
-        if model?.arrowMode == true { setArrowMode(false) } else { selection = [] }
+        if isDrawing { cancelDrawing() } else if model?.drawMode == true { setDrawMode(false) } else if model?.arrowMode == true { setArrowMode(false) } else { selection = [] }
     }
 
     // MARK: Karten ändern (alle Wege laufen hier durch)
@@ -1047,7 +1084,7 @@ final class BoardCanvasView: NSView {
 
     func beginEditing(_ id: UUID) {
         // S-009 Text bearbeiten, S-019 Titel einer Linkkarte bearbeiten. Bilder haben keinen Text.
-        guard let card = cards[id], card.kind != .image, card.kind != .shortcut else { return }
+        guard let card = cards[id], card.kind != .image, card.kind != .shortcut, card.kind != .stroke else { return }
         if card.kind == .board && target(of: card) == nil { return }
         if editingID != nil { endEditing() }
         selection = [id]
@@ -1220,7 +1257,7 @@ final class BoardCanvasView: NSView {
                     MainActor.assumeIsolated { self?.beginEditing(id) }
                     return true
                 })
-            case .arrow:
+            case .arrow, .stroke:
                 break
             }
             element.setAccessibilityCustomActions(actions + [
@@ -1270,6 +1307,8 @@ final class BoardCanvasView: NSView {
             return "Spalte \(title), \(n == 1 ? "1 Karte" : "\(n) Karten")"
         case .arrow:
             return arrowLabel(card)
+        case .stroke:
+            return strokeLabel(card)
         }
     }
 

@@ -141,6 +141,8 @@ enum SnapshotPage: String, CaseIterable {
     case notizBearbeiten = "notiz-bearbeiten"
     case pfeilAusgewaehlt = "pfeil-ausgewaehlt"
     case pfeilWerkzeug = "pfeil-werkzeug"
+    case zeichnen = "zeichnen"
+    case strichAusgewaehlt = "strich-ausgewaehlt"
 
     func prepare(_ model: AppModel) {
         let boards = model.boards()
@@ -214,7 +216,7 @@ enum SnapshotPage: String, CaseIterable {
             canvas?.show(main)
             if let card = main?.cards.first(where: { $0.kind == .column }) { canvas?.select([card.uid]) }
             focus(canvas)
-        case .kreativ, .notizBearbeiten, .pfeilAusgewaehlt, .pfeilWerkzeug:
+        case .kreativ, .notizBearbeiten, .pfeilAusgewaehlt, .pfeilWerkzeug, .zeichnen, .strichAusgewaehlt:
             // S-039 bis S-043: Notizzettel, farbige Spalte, Pfeile, farbige Boards in der Seitenleiste.
             let creative = boards.first { $0.name == SeedData.creativeBoardName }
             model.selectedBoard = creative?.uid
@@ -228,6 +230,15 @@ enum SnapshotPage: String, CaseIterable {
                 focus(canvas)
             case .pfeilWerkzeug:
                 canvas?.setArrowMode(true)
+            case .zeichnen:
+                // S-044: Stiftleiste mit dem Marker in Koralle.
+                model.setPenColor(.coral, for: .marker)
+                canvas?.chooseDrawTool(.marker)
+            case .strichAusgewaehlt:
+                if let stroke = live.first(where: { $0.kind == .stroke && $0.pen == Pen.marker.rawValue && $0.color == CardColor.coral.rawValue }) {
+                    canvas?.select([stroke.uid])
+                }
+                focus(canvas)
             default:
                 break
             }
@@ -266,6 +277,7 @@ enum SnapshotPage: String, CaseIterable {
         model.importPhase = nil
         model.inboxOpen = false
         if model.arrowMode { model.canvas?.setArrowMode(false) }
+        if model.drawMode { model.canvas?.setDrawMode(false) }
         if self == .boardZoom25, let canvas = model.canvas, let board = canvas.board {
             canvas.setViewport(Viewport(centerX: SeedData.mainCenter.x, centerY: SeedData.mainCenter.y, zoom: 1))
             _ = board

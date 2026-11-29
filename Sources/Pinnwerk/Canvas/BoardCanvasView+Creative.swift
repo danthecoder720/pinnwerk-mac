@@ -89,6 +89,7 @@ extension BoardCanvasView {
     /// Werkzeug „Pfeil“ an oder aus. Solange es an ist, zieht man von Karte zu Karte.
     func setArrowMode(_ on: Bool) {
         guard let model else { return }
+        if on, model.drawMode { setDrawMode(false) }
         if model.arrowMode != on { model.arrowMode = on }
         MenuState.shared.update(arrowMode: on)
         hideConnectPreview()
@@ -104,7 +105,11 @@ extension BoardCanvasView {
 
     override func resetCursorRects() {
         super.resetCursorRects()
-        if model?.arrowMode == true { addCursorRect(bounds, cursor: .crosshair) }
+        if model?.drawMode == true {
+            addCursorRect(bounds, cursor: drawCursor)
+        } else if model?.arrowMode == true {
+            addCursorRect(bounds, cursor: .crosshair)
+        }
     }
 
     func showConnectPreview(from: UUID, to point: CGPoint, over: UUID?) {
@@ -135,7 +140,7 @@ extension BoardCanvasView {
     @discardableResult
     func createArrow(from: UUID, to: UUID) -> Card? {
         guard from != to, let board, let context = board.modelContext,
-              cards[from] != nil, cards[to] != nil else { return nil }
+              let a = cards[from], let b = cards[to], a.kind != .stroke, b.kind != .stroke else { return nil }
         if let existing = arrows.values.first(where: { $0.fromCard == from && $0.toCard == to }) {
             model?.showNotice("Diese Karten sind schon mit einem Pfeil verbunden.")
             if model?.arrowMode != true { selection = [existing.uid] }
@@ -156,7 +161,7 @@ extension BoardCanvasView {
 
     /// „Mit Pfeil verbinden“ (⇧⌘J): zwei ausgewählte Karten, in Leserichtung.
     func connectSelection() {
-        let ids = selection.filter { cards[$0] != nil }
+        let ids = selection.filter { cards[$0] != nil && cards[$0]?.kind != .stroke }
         guard ids.count == 2 else {
             model?.showNotice("Wähle genau zwei Karten aus, um sie mit einem Pfeil zu verbinden.")
             return
@@ -206,13 +211,13 @@ extension BoardCanvasView {
         return card
     }
 
-    /// Karten, denen man eine Farbe geben kann: Text, Link, Spalte, Pfeil.
+    /// Karten, denen man eine Farbe geben kann: Text, Link, Spalte, Strich, Pfeil.
     /// Board-Karten färben ihr Board (S-043).
     private var colorableSelection: Set<UUID> {
         selection.filter { id in
             if arrows[id] != nil { return true }
             guard let kind = cards[id]?.kind else { return false }
-            return [.text, .link, .column].contains(kind)
+            return [.text, .link, .column, .stroke].contains(kind)
         }
     }
 
@@ -281,7 +286,7 @@ extension BoardCanvasView {
             menu.addItem(.separator())
             menu.addItem(withTitle: "Farbe", action: nil, keyEquivalent: "").submenu = colorMenu()
         }
-        if selection.filter({ cards[$0] != nil }).count == 2 {
+        if selection.filter({ cards[$0] != nil && cards[$0]?.kind != .stroke }).count == 2 {
             menu.addItem(withTitle: "Mit Pfeil verbinden", action: #selector(connectMenu(_:)), keyEquivalent: "").target = self
         }
     }
@@ -308,6 +313,7 @@ extension BoardCanvasView {
         case .image: card.text.isEmpty ? "Bild" : card.text
         case .board, .shortcut: target(of: card)?.name ?? "Board"
         case .arrow: "Pfeil"
+        case .stroke: "Strich"
         }
         let first = raw.split(separator: "\n").first.map(String.init) ?? ""
         let trimmed = first.trimmingCharacters(in: .whitespaces)

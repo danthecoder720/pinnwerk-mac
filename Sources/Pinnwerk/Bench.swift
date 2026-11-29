@@ -26,8 +26,9 @@ enum Bench {
             let board = makeBoard(in: model.container.mainContext, images: model.images)
             let imageCount = board.cards.filter { $0.kind == .image }.count
             let arrowCount = board.cards.filter { $0.kind == .arrow }.count
-            print(String(format: "BENCH Board mit %d Karten und %d Pfeilen angelegt, davon %d Bilder (1600 × 1200) in %.1f s importiert",
-                         board.cards.count - arrowCount, arrowCount, imageCount, CACurrentMediaTime() - setup))
+            let strokeCount = board.cards.filter { $0.kind == .stroke }.count
+            print(String(format: "BENCH Board mit %d Karten, %d Pfeilen und %d Strichen angelegt, davon %d Bilder (1600 × 1200) in %.1f s importiert",
+                         board.cards.count - arrowCount - strokeCount, arrowCount, strokeCount, imageCount, CACurrentMediaTime() - setup))
             print(String(format: "BENCH Speicher vor dem Öffnen: %.0f MB", memoryMB()))
 
             // Öffnen: vom Auswählen bis die Ebenen gebaut und an den Bildschirm übergeben sind.
@@ -163,6 +164,19 @@ enum Bench {
             arrow.color = i % 2 == 0 ? CardColor.coral.rawValue : ""
             context.insert(arrow)
             arrow.board = board
+        }
+        // Phase 10b: 100 Striche mit je 80 Punkten, verteilt über die Fläche, alle drei Stifte.
+        for i in 0..<100 {
+            let ox = Double(i % 10) * 420 + 40, oy = Double(i / 10) * 300 + 150
+            let points = (0..<80).map { j -> CGPoint in
+                let t = Double(j) / 79
+                return CGPoint(x: ox + t * 300, y: oy + 30 * sin(t * 12 + Double(i)))
+            }
+            let pen = Pen.allCases[i % Pen.allCases.count]
+            guard let stroke = StrokeGeometry.card(points: points, pen: pen, color: CardColor.allCases[i % 6]) else { continue }
+            stroke.zIndex = 500 + i
+            context.insert(stroke)
+            stroke.board = board
         }
         try? context.save()
         return board

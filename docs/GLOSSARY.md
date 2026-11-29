@@ -38,6 +38,11 @@ verwendet Pinnwerk Apples deutsche Standardwörter.
 | Notizzettel | Textkarte mit Farbe; Werkzeug „Notiz“ | Post-it, Haftnotiz, Sticky |
 | Farbe | Eine der sechs Pinnwerk-Farben Sand, Salbei, Himmel, Koralle, Lavendel, Rosé, oder „Ohne Farbe“ | Tönung, Farbschema |
 | Pfeil | Verbindung von einer Karte zu einer anderen, mit Spitze | Linie, Verbinder, Konnektor |
+| Stift | Werkzeug zum Zeichnen; auch Oberbegriff für Fineliner, Marker und Leuchtstift | Pinsel, Zeichenwerkzeug |
+| Fineliner / Marker / Leuchtstift | Die drei Stifte: dünn, kräftig, breit und durchscheinend | Bleistift, Textmarker, Highlighter |
+| Radierer | Löscht ganze Striche, über die man zieht | Gummi, Löschwerkzeug |
+| Strich | Eine gezeichnete Linie; liegt wie eine Karte auf der Fläche | Zeichnung, Pfad, Linie |
+| Stiftleiste | Leiste unten auf der Fläche, solange man zeichnet | Werkzeugpalette, Zeichenleiste |
 | Werkzeug „Pfeil“ | Zustand, in dem Ziehen von Karte zu Karte Pfeile anlegt | Pfeilmodus, Verbindungsmodus |
 | Board-Symbol | Bildchen eines Boards in Seitenleiste und Board-Karte | Icon, Emoji |
 | Fläche (Farbe) | Die leicht warm getönte Fläche hinter den Karten | Hintergrund, Leinwand |
@@ -72,6 +77,9 @@ verwendet Pinnwerk Apples deutsche Standardwörter.
 | Pfeile ziehen | Werkzeug „Pfeil“ an und aus (⇧⌘A) | Verbinden-Modus |
 | Mit Pfeil verbinden | Zwei ausgewählte Karten mit einem Pfeil verbinden (⇧⌘J) | Verknüpfen (reserviert für Board-Verknüpfungen) |
 | Richtung umkehren | Anfang und Ende eines Pfeils tauschen | Umdrehen, Spiegeln |
+| Zeichnen | Werkzeug „Stift“ an und aus (⇧⌘D); Name des Schritts beim Widerrufen | Malen, Skizzieren |
+| Radieren | Striche mit dem Radierer löschen; Name des Schritts beim Widerrufen | Ausradieren, Wegwischen |
+| Fertig (Stiftleiste) | Zeichnen beenden, wie Esc | Schließen, Beenden |
 | Sicherung exportieren … | Alle Boards in eine Sicherung schreiben | Backup erstellen, Speichern unter |
 | Sicherung importieren … | Eine Sicherung einlesen | Wiederherstellen, Laden |
 | Hinzufügen (Import) | Boards der Sicherung zu den vorhandenen dazunehmen | Zusammenführen |

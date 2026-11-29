@@ -13,6 +13,7 @@ struct PinnwerkCommands: Commands {
     let selectionLocked: Bool
     let canGoUp: Bool
     let arrowMode: Bool
+    let drawMode: Bool
 
     var body: some Commands {
         SidebarCommands()
@@ -61,6 +62,15 @@ struct PinnwerkCommands: Commands {
             Toggle("Pfeile ziehen", isOn: Binding(get: { arrowMode }, set: { model.canvas?.setArrowMode($0) }))
                 .keyboardShortcut("a", modifiers: [.command, .shift])
                 .disabled(!hasBoard)
+            Toggle("Zeichnen", isOn: Binding(get: { drawMode }, set: { model.canvas?.setDrawMode($0) }))
+                .keyboardShortcut("d", modifiers: [.command, .shift])
+                .disabled(!hasBoard)
+            Menu("Stift") {
+                ForEach(DrawTool.allCases) { tool in
+                    Button(tool.title) { model.canvas?.chooseDrawTool(tool) }
+                }
+            }
+            .disabled(!hasBoard)
             Button("Mit Pfeil verbinden") { model.canvas?.connectSelection() }
                 .keyboardShortcut("j", modifiers: [.command, .shift])
                 .disabled(!hasSelection)

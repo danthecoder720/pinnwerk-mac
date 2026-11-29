@@ -21,13 +21,14 @@ extension BoardCanvasView {
 
     /// Die Werkzeuge der Werkzeugleiste links (S-031).
     enum Tool: String, CaseIterable, Identifiable {
-        case text, note, arrow, board, column, link, image
+        case text, note, arrow, pen, board, column, link, image
         var id: String { rawValue }
         var title: String {
             switch self {
             case .text: "Text"
             case .note: "Notiz"
             case .arrow: "Pfeil"
+            case .pen: "Stift"
             case .board: "Board"
             case .column: "Spalte"
             case .link: "Link"
@@ -39,6 +40,7 @@ extension BoardCanvasView {
             case .text: "text.alignleft"
             case .note: "note.text"
             case .arrow: "arrow.up.right"
+            case .pen: "scribble.variable"
             case .board: "square.on.square"
             case .column: "rectangle.split.1x2"
             case .link: "link"
@@ -50,6 +52,7 @@ extension BoardCanvasView {
             case .text: "Eine Textkarte anlegen (⇧⌘N). Zum Ablegen auf die Fläche ziehen."
             case .note: "Einen farbigen Notizzettel anlegen (⇧⌘M). Rechtsklick wählt die Farbe."
             case .arrow: "Pfeile zwischen Karten ziehen (⇧⌘A). Esc beendet."
+            case .pen: "Auf der Fläche zeichnen (⇧⌘D). Esc beendet."
             case .board: "Ein Board in diesem Board anlegen (⌥⌘N). Zum Ablegen auf die Fläche ziehen."
             case .column: "Eine Spalte anlegen, die Karten untereinander ordnet (⇧⌘K). Zum Ablegen auf die Fläche ziehen."
             case .link: "Einen Link auf das Board legen (⇧⌘L). Zum Ablegen auf die Fläche ziehen."
@@ -62,6 +65,7 @@ extension BoardCanvasView {
             case .text: nil
             case .note: .sand
             case .arrow: .coral
+            case .pen: nil
             case .board: .lavender
             case .column: .sage
             case .link: .sky
@@ -310,6 +314,7 @@ extension BoardCanvasView {
         guard let card = cards[id] else { return }
         switch card.kind {
         case .board, .shortcut: openBoard(id)
+        case .stroke: break
         default: beginEditing(id)
         }
     }
@@ -433,21 +438,23 @@ extension BoardCanvasView {
     func updateDropTarget(at p: CGPoint, viewPoint: CGPoint, moving ids: [UUID]) {
         let movingSet = Set(ids)
         var new: DropTarget?
-        if let model, model.inboxOpen, model.inboxFrame.contains(viewPoint),
+        // Striche bleiben auf der Fläche: nicht ins Fach, nicht in Spalten (S-044).
+        let strokes = ids.contains { cards[$0]?.kind == .stroke }
+        if let model, model.inboxOpen, model.inboxFrame.contains(viewPoint), !strokes,
            ids.contains(where: { cards[$0]?.kind != .column }) {
             new = .inbox
         } else {
-            let others = items.filter { !movingSet.contains($0.id) }
+            let others = items.filter { !movingSet.contains($0.id) && cards[$0.id]?.kind != .stroke }
             if let hit = CardGeometry.topmost(at: p, in: others), let card = cards[hit] {
                 switch card.kind {
                 case .board, .shortcut:
                     if target(of: card) != nil { new = .board(card: hit) }
-                case .column where !ids.contains(where: { cards[$0]?.kind == .column }):
+                case .column where !strokes && !ids.contains(where: { cards[$0]?.kind == .column }):
                     let rects = members(of: hit).filter { !movingSet.contains($0.uid) }.map(rect(of:))
                     new = .column(hit, index: ColumnLayout.insertionIndex(at: p.y, memberRects: rects))
                 default:
                     // Über einer Karte in einer Spalte: zählt als Stelle in dieser Spalte.
-                    if let column = card.columnUID, isInColumn(card), !ids.contains(where: { cards[$0]?.kind == .column }) {
+                    if let column = card.columnUID, isInColumn(card), !strokes, !ids.contains(where: { cards[$0]?.kind == .column }) {
                         let rects = members(of: column).filter { !movingSet.contains($0.uid) }.map(rect(of:))
                         new = .column(column, index: ColumnLayout.insertionIndex(at: p.y, memberRects: rects))
                     }
@@ -607,6 +614,8 @@ extension BoardCanvasView {
             createNote(at: point)
         case .arrow:
             setArrowMode(model?.arrowMode != true)
+        case .pen:
+            setDrawMode(model?.drawMode != true)
         case .board:
             createBoardCard(at: point)
         case .column:

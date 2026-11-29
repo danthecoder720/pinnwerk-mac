@@ -183,6 +183,7 @@ enum SelfTest {
         await backup(model, canvas)
         await organize(model, canvas)
         await creative(model, canvas)
+        await drawing(model, canvas)
         menus()
         symbols()
 
@@ -383,6 +384,8 @@ enum SelfTest {
             ("Karte", "Neuer Notizzettel", "m", [.command, .shift]),
             ("Karte", "Pfeile ziehen", "a", [.command, .shift]),
             ("Karte", "Mit Pfeil verbinden", "j", [.command, .shift]),
+            ("Karte", "Zeichnen", "d", [.command, .shift]),
+            ("Karte", "Stift", "", []),
             ("Karte", "Farbe", "", []),
             ("Karte", "Neues Unterboard", "n", [.command, .option]),
             ("Karte", "Neue Spalte", "k", [.command, .shift]),
@@ -420,7 +423,8 @@ enum SelfTest {
         let names = ["exclamationmark.triangle.fill", "info.circle", "link", "photo", "photo.badge.exclamationmark", "plus",
                      "sidebar.left", "square.on.square", "text.alignleft", "rectangle.split.1x2", "arrow.up.forward.square",
                      "questionmark.square.dashed", "lock.fill", "tray", "tray.fill", "chevron.right", "xmark", "note.text",
-                     "arrow.up.right"] + BoardSymbol.all.map(\.name)
+                     "arrow.up.right", "scribble.variable", "scribble"] + BoardSymbol.all.map(\.name)
+                     + DrawTool.allCases.map(\.symbol)
             + BoardCanvasView.Tool.allCases.map(\.symbol)
         let missing = names.filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
         check("alle SF Symbols vorhanden", missing.isEmpty, missing.joined(separator: ", "))
@@ -1091,6 +1095,132 @@ enum SelfTest {
 
         model.saveNow()
         check("S-041 Pfeile und Farben sind gespeichert", !context.hasChanges)
+        model.selectedBoard = model.topBoards().first?.uid
+    }
+
+    // MARK: Zeichnen (Phase 10b, S-044 bis S-046)
+
+    private static func drawing(_ model: AppModel, _ canvas: BoardCanvasView) async {
+        let context = model.container.mainContext
+        let home = model.addBoard(rename: false)
+        model.rename(home.uid, to: "Zeichnen-Test")
+        model.selectedBoard = home.uid
+        guard await waitFor({ canvas.board?.uid == home.uid }), let undo = canvas.undoManager else {
+            return check("Zeichnen-Test: Fläche bereit", false)
+        }
+        canvas.window?.makeFirstResponder(canvas)
+        canvas.setViewport(Viewport(centerX: 300, centerY: 200, zoom: 1))
+        undo.removeAllActions()
+        model.penColors = [:]
+        func strokes() -> [Card] { canvas.cards.values.filter { $0.kind == .stroke }.sorted { $0.zIndex < $1.zIndex } }
+        func typeKey(_ char: String, code: UInt16) {
+            guard let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                           windowNumber: canvas.window?.windowNumber ?? 0, context: nil,
+                                           characters: char, charactersIgnoringModifiers: char, isARepeat: false,
+                                           keyCode: code) else { return }
+            canvas.keyDown(with: e)
+        }
+        let note = Card(kind: .text, x: 420, y: 40, width: 160, height: 80)
+        note.text = "Darunter"
+        context.insert(note)
+        note.board = home
+        canvas.reloadCards()
+
+        // S-044 Zeichnen
+        canvas.use(.pen)
+        check("S-044 Klick auf „Stift“ schaltet das Zeichnen ein", model.drawMode && MenuState.shared.drawMode)
+        canvas.chooseDrawTool(.fineliner)
+        drag(canvas, canvasFrom: CGPoint(x: 100, y: 100), to: CGPoint(x: 300, y: 180))
+        let first = strokes().first
+        check("S-044 Ziehen zeichnet einen Strich mit dem Fineliner",
+              strokes().count == 1 && first?.pen == "fineliner" && first?.color == "" && first.map { !$0.ink.isEmpty } == true)
+        check("S-044 als ein Schritt „Zeichnen“", undo.undoActionName == "Zeichnen")
+        if let first {
+            let points = canvas.strokePoints(of: first)
+            check("S-044 der Strich liegt dort, wo gezogen wurde",
+                  points.first.map { abs($0.x - 100) < 1 && abs($0.y - 100) < 1 } == true
+                  && points.last.map { abs($0.x - 300) < 1 && abs($0.y - 180) < 1 } == true, "\(points)")
+        }
+        check("S-044 das Zeichnen bleibt an für weitere Striche", model.drawMode)
+        let noteX = note.x
+        drag(canvas, canvasFrom: CGPoint(x: 450, y: 60), to: CGPoint(x: 560, y: 100))
+        check("S-044 über einer Karte zeichnet man, statt sie zu verschieben", strokes().count == 2 && note.x == noteX)
+        check("S-044 ein neuer Strich liegt vor der Karte", (strokes().last?.zIndex ?? 0) > note.zIndex)
+
+        // Vorschau und Abbrechen
+        let pa = canvas.viewPoint(ofCanvas: CGPoint(x: 100, y: 300)), pb = canvas.viewPoint(ofCanvas: CGPoint(x: 200, y: 320))
+        if let e = mouse(.leftMouseDown, canvas, pa) { canvas.mouseDown(with: e) }
+        if let e = mouse(.leftMouseDragged, canvas, pb) { canvas.mouseDragged(with: e) }
+        check("S-044 beim Ziehen ist der Strich schon zu sehen", canvas.isDrawPreviewVisible)
+        key(canvas, code: 53)
+        if let e = mouse(.leftMouseUp, canvas, pb) { canvas.mouseUp(with: e) }
+        check("S-044 Esc während des Ziehens verwirft den Strich", strokes().count == 2 && !canvas.isDrawPreviewVisible && model.drawMode)
+
+        // S-046 Stifte und Farben
+        typeKey("3", code: 20)
+        check("S-046 Taste 3 wählt den Leuchtstift", model.drawTool == .highlighter)
+        drag(canvas, canvasFrom: CGPoint(x: 430, y: 70), to: CGPoint(x: 560, y: 70))
+        check("S-046 der Leuchtstift zeichnet in Sand", strokes().last?.pen == "highlighter" && strokes().last?.color == "sand")
+        canvas.chooseDrawTool(.marker)
+        canvas.choosePenColor(.coral)
+        check("S-046 jeder Stift merkt sich seine Farbe", model.penColor(.marker) == .coral && model.penColor(.highlighter) == .sand)
+        click(canvas, at: canvas.viewPoint(ofCanvas: CGPoint(x: 120, y: 400)))
+        let dot = strokes().last
+        check("S-044 ein Klick macht einen Tupfer", strokes().count == 4 && dot?.pen == "marker" && dot?.color == "coral")
+
+        // S-045 Radieren
+        canvas.chooseDrawTool(.eraser)
+        check("S-045 Radierer gewählt, Zeichnen bleibt an", model.drawTool == .eraser && model.drawMode)
+        drag(canvas, canvasFrom: CGPoint(x: 200, y: 60), to: CGPoint(x: 200, y: 220))
+        check("S-045 Ziehen über einen Strich radiert ihn", strokes().count == 3 && first.flatMap { canvas.card($0.uid) } == nil)
+        check("S-045 als ein Schritt „Radieren“", undo.undoActionName == "Radieren")
+        undo.undo()
+        check("S-045 ⌘Z holt den Strich zurück", strokes().count == 4)
+        drag(canvas, canvasFrom: CGPoint(x: 500, y: 110), to: CGPoint(x: 500, y: 118))
+        check("S-045 der Radierer löscht keine Karten", canvas.card(note.uid) != nil)
+        key(canvas, code: 53)
+        check("S-044 Esc beendet das Zeichnen", !model.drawMode && !MenuState.shared.drawMode)
+
+        // Auswählen, nur auf der Linie
+        guard let line = strokes().first(where: { $0.pen == "fineliner" && $0.ink.count > 8 }) else {
+            return check("S-044 Strich für die Auswahl gefunden", false)
+        }
+        click(canvas, at: canvas.viewPoint(ofCanvas: CGPoint(x: 290, y: 110)))
+        check("S-044 Klick ins Leere neben der Linie wählt den Strich nicht", canvas.selection.isEmpty)
+        let onLine = canvas.strokePoints(of: line)[0]
+        click(canvas, at: canvas.viewPoint(ofCanvas: CGPoint(x: onLine.x + 2, y: onLine.y + 2)))
+        check("S-044 Klick auf die Linie wählt den Strich", canvas.selection == [line.uid])
+        let oldX = line.x
+        drag(canvas, canvasFrom: CGPoint(x: onLine.x + 2, y: onLine.y + 2), to: CGPoint(x: onLine.x + 52, y: onLine.y + 22))
+        check("S-044 ein Strich lässt sich verschieben", abs(line.x - oldX - 50) < 1)
+        canvas.select([line.uid])
+        canvas.setColor(.sage)
+        check("S-046 „Farbe“ färbt einen fertigen Strich", line.color == "sage")
+        check("S-044 VoiceOver nennt Stift und Farbe", canvas.accessibilityLabelText(of: line) == "Strich mit Fineliner, Salbei")
+        let width = line.width
+        canvas.resizeSelection(dw: 40, dh: 0)
+        check("S-044 Größe ändern streckt den Strich", abs(line.width - width - 40) < 1
+              && abs((canvas.strokePoints(of: line).last?.x ?? 0) - (canvas.strokePoints(of: line).first?.x ?? 0) - 240) < 2)
+        canvas.select([line.uid])
+        let copies = await canvas.duplicateSelection()
+        let copy = copies.first.flatMap { canvas.card($0) }
+        check("S-044 Duplizieren kopiert den Strich samt Punkten", copy?.kind == .stroke && copy?.ink == line.ink && copy?.pen == "fineliner")
+        undo.undo()
+
+        // Pfeile verbinden keine Striche; Pfeil- und Zeichenmodus schließen sich aus.
+        canvas.setArrowMode(true)
+        let start = canvas.strokePoints(of: line)[0]
+        drag(canvas, canvasFrom: start, to: CGPoint(x: note.x + 20, y: note.y + 20))
+        check("S-041 ein Pfeil beginnt nie an einem Strich", canvas.arrows.isEmpty)
+        canvas.setDrawMode(true)
+        check("S-044 Zeichnen schaltet das Werkzeug „Pfeil“ aus", model.drawMode && !model.arrowMode)
+        canvas.setDrawMode(false)
+        check("S-044 Striche zählen nicht als Karten des Boards", BoardTree.cardCount(of: home) == 1)
+
+        model.saveNow()
+        check("S-044 Striche sind gespeichert", !context.hasChanges)
+        model.penColors = [:]
+        model.drawTool = .fineliner
         model.selectedBoard = model.topBoards().first?.uid
     }
 

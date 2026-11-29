@@ -60,6 +60,11 @@ nonisolated enum CardPalette {
         return dynamic(t.ink, t.inkDark)
     }
 
+    /// Farbe eines Strichs (S-044): ohne Farbe schwarz, im Dunkelmodus weiß.
+    static func pen(_ color: CardColor?) -> NSColor {
+        color.map(ink) ?? .labelColor
+    }
+
     /// Rand eines Notizzettels: etwas dunkler als seine Fläche, statt grauer Linie.
     static func border(_ color: CardColor) -> NSColor {
         let t = tones(color)

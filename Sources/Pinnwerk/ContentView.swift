@@ -12,7 +12,7 @@ struct ContentView: View {
             Sidebar(boards: boards)
         } detail: {
             detail
-                .overlay(alignment: .bottom) { NoticeView() }
+                .overlay(alignment: .bottom) { NoticeView().padding(.bottom, model.drawMode ? 56 : 0) }
         }
         .alert(deleteTitle, isPresented: deleteBinding, presenting: model.board(model.boardToDelete)) { board in
             Button("Löschen", role: .destructive) { model.deleteBoard(board) }
@@ -52,6 +52,11 @@ struct ContentView: View {
                 }
                 .padding(Space.md)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                if model.drawMode {
+                    DrawPalette()
+                        .padding(Space.md)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                }
                 if model.inboxOpen {
                     InboxPanel(board: board)
                         .padding(Space.md)

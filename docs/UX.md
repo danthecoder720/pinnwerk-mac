@@ -174,5 +174,17 @@ Abweichungen und Regeln:
 - **Pfeile** liegen unter den Karten und verdecken nie Text. Ein ausgewählter Pfeil behält seine
   Farbe und bekommt einen Saum in der Akzentfarbe.
 - **Boards** haben Farbe und Symbol; ohne eigene Wahl eine feste automatische Farbe.
-- Noch nicht: Stifte (10b), Pfeile mit Beschriftung, gebogene Pfeile, freie Pfeilenden.
+- Noch nicht: Pfeile mit Beschriftung, gebogene Pfeile, freie Pfeilenden.
 
+### Stifte (Stand nach Phase 10b)
+
+- **Werkzeug „Stift“** in der Werkzeugleiste zwischen „Pfeil“ und „Board“, mit Zustand wie „Pfeil“.
+  Die beiden schließen sich aus. Das Symbol trägt die Farbe des gewählten Stifts.
+- **Stiftleiste** unten mittig, aus Glas: drei Stifte, Radierer, Trennstrich, „Ohne Farbe“ und sechs
+  Farben, Trennstrich, „Fertig“. Hinweise rücken darüber. Sie ist nur da, solange man zeichnet.
+- **Zeichnen** geht überall, auch über Karten; im Zeichenmodus wählt und verschiebt ein Klick nichts.
+  Rechtsklick hat dort kein Menü.
+- **Striche** haben keine Kartenfläche und keinen Schatten. Ausgewählt zeigen sie einen dünnen Rahmen
+  in der Akzentfarbe und den Griff. Getroffen werden sie nur auf ihrer Linie, damit sie Karten darunter
+  nicht verdecken.
+- **Leuchtstift** zu 40 % deckend, damit Text darunter lesbar bleibt.

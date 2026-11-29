@@ -84,7 +84,7 @@ Schema mit Migration und einen Test, dass eine Datenbank aus Version 1 ohne Verl
 | Phase | Inhalt | Warum in dieser Reihenfolge |
 |---|---|---|
 | 9 Ordnen ✓ | neues Layout (Hinzufügen-Menü, Informationsbereich, Seitenleiste als Baum, Pfadleiste), Unterboards, Board-Verknüpfungen, Karten in andere Boards ziehen, Spalten, Eingangsfach „Unsortiert“, nach vorne/hinten, fixieren, ⌥-Ziehen | Grundgerüst, auf dem alle neuen Kartenarten aufbauen; braucht als Erstes das neue Schema |
-| 10 Kreativ | 10a ✓: farbige Notizzettel, Kartenfarben, Pfeile zwischen Karten, farbige Boards, getönte Fläche, bunte Werkzeug-Symbole; 10b: Stifte und Zeichnen auf der Fläche | Wunsch vom 29.11.2026: kreativer und farbiger, Boards wie auf dem Beispielbild |
+| 10 Kreativ | 10a ✓: farbige Notizzettel, Kartenfarben, Pfeile zwischen Karten, farbige Boards, getönte Fläche, bunte Werkzeug-Symbole; 10b ✓: Stifte (Fineliner, Marker, Leuchtstift), Radierer, Zeichnen auf der Fläche | Wunsch vom 29.11.2026: kreativer und farbiger, Boards wie auf dem Beispielbild |
 | 11 Planen | Aufgabenkarte mit Fälligkeit und Erinnerung, Farbkarte mit Pipette | kleine, eigenständige Kartenarten |
 | 12 Schreiben | Textformatierung, Dokumentkarte, Tabellenkarte | betrifft den Texteditor, darum zusammen |
 | 13 Medien | Dateikarte (PDF, Audio, Video), Bildunterschrift, Bild freistellen, Zeichnen | größere Dateien, eigene Messung |
@@ -127,3 +127,9 @@ Richtung umkehren, Farbe), Board-Farbe und -Symbol in der Seitenleiste, getönte
 Werkzeug-Symbole. Offen: Stifte und Zeichnen (10b), Pfeile mit Beschriftung oder Bogen,
 Pfeilenden frei auf der Fläche.
 
+## Stand nach Phase 10b
+
+Umgesetzt: Werkzeug „Stift“ (⇧⌘D) mit Stiftleiste: Fineliner, Marker, Leuchtstift, Radierer
+(Tasten 1–4), Farbe je Stift. Striche lassen sich wie Karten auswählen, bewegen, strecken,
+färben, kopieren und löschen. Offen: Teile von Strichen radieren, Formerkennung, Druckstärke
+eines Grafiktabletts, Pfeile mit Beschriftung oder Bogen.
