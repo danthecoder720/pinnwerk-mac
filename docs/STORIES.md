@@ -1,0 +1,466 @@
+# Pinnwerk – Aufgaben (User Stories)
+
+Quelle: `docs/BRIEF.md`. Es gibt keine Referenz-App. Unter `Screens:` stehen
+deshalb die Snapshot-Seiten, die Pinnwerk selbst erzeugt (immer in Hell und Dunkel).
+
+Prüfarten: `[unit]` Unit-Test mit eigener Testdatenbank im Arbeitsspeicher ·
+`[snap]` Bildschirmfoto-Seite · `[self]` Selbsttest der App über die Bedienoberfläche ·
+`[manual]` Daniel probiert es selbst aus.
+
+Die `UX:`-Blöcke stammen aus Phase 3 (bama:ux-design). Gesamtbild in `docs/UX.md`, Begriffe in `docs/GLOSSARY.md`.
+
+---
+
+## M1 Fläche und Textkarten (Phase 4–5)
+
+### S-001 Board anlegen
+Als Nutzer lege ich mit ⌘N oder dem Plus-Knopf in der Seitenleiste ein neues Board an.
+Screens: sidebar, board-leer
+Acceptance:
+- [self] Das neue Board heißt „Neues Board“, steht ausgewählt in der Seitenleiste, und der Name ist sofort zum Umbenennen markiert.
+- [unit] Mehrere neue Boards heißen „Neues Board“, „Neues Board 2“, „Neues Board 3“ und so weiter.
+- [snap] Ein leeres Board zeigt einen kurzen Hinweis, wie man die erste Karte anlegt.
+UX:
+- Flow: ⌘N, [+] unten in der Seitenleiste, Ablage > Neues Board, Leerzustand „Neues Board“ → Board erscheint ausgewählt, Name markiert → ↩ übernimmt, Esc behält „Neues Board“ → leere Fläche mit Hinweis
+- Surface: direkt in der Seitenleiste (ändert einen Wert, der zu sehen ist)
+- States: ohne Boards „Noch keine Boards“ mit Knopf „Neues Board“; leeres Board mit Hinweis und Knopf „Neue Textkarte“
+- Words: „Neues Board“, Hilfetext [+] „Ein neues Board anlegen (⌘N)“, „„Neues Board“ widerrufen“
+- Access: VoiceOver „Neues Board, Taste“; danach liegt der Fokus im Namensfeld
+Status: doing
+
+### S-002 Board umbenennen
+Als Nutzer benenne ich ein Board per Doppelklick, ↩ oder Kontextmenü „Umbenennen“ um.
+Screens: sidebar
+Depends: S-001
+Acceptance:
+- [self] ↩ übernimmt den Namen, Esc bricht ab und stellt den alten Namen wieder her.
+- [unit] Ein leerer Name oder ein Name nur aus Leerzeichen wird abgelehnt, das Board behält dann den alten Namen.
+UX:
+- Flow: Doppelklick auf den Namen, ↩ bei ausgewähltem Board, Kontextmenü „Umbenennen“, Ablage > Board umbenennen → Name markiert → ↩ übernimmt, Esc bricht ab → ⌘Z widerruft
+- Surface: direkt in der Seitenleiste (ändert einen Wert, der zu sehen ist)
+- States: leerer Name → der alte Name bleibt, ohne Fehlermeldung; lange Namen werden gekürzt, der volle Name steht im Hilfetext
+- Words: „Umbenennen“, „„Umbenennen“ widerrufen“
+- Access: VoiceOver liest „Boardname, Textfeld“
+Status: todo
+
+### S-003 Board löschen mit Rückfrage
+Als Nutzer lösche ich ein Board per ⌘⌫ oder Kontextmenü und bestätige das in einem Dialog.
+Screens: loeschen-dialog
+Depends: S-001
+Acceptance:
+- [snap] Der Dialog nennt den Boardnamen und die Zahl der Karten. „Abbrechen“ ist die Standardtaste.
+- [unit] Mit dem Board werden auch seine Karten und die dazugehörigen Bilddateien gelöscht. Bilder anderer Boards bleiben erhalten.
+- [self] Danach wird das Board darüber ausgewählt, oder ein leerer Zustand erscheint, wenn es kein Board mehr gibt.
+UX:
+- Flow: ⌘⌫, Kontextmenü „Board löschen …“, Ablage > Board löschen … → Bestätigungsdialog → „Löschen“ entfernt das Board, Esc oder „Abbrechen“ bricht ab → das Board darüber ist ausgewählt
+- Surface: Bestätigungsdialog (selten, zerstört Daten, nicht widerrufbar)
+- States: Board ohne Karten: Text ohne Kartenzahl
+- Words: Titel „„Reiseideen“ löschen?“, Text „Das Board und seine 23 Karten werden endgültig gelöscht. Das kann nicht widerrufen werden.“, Knöpfe „Löschen“ (rot) und „Abbrechen“ (Standard)
+- Access: ↩ und Esc wählen beide „Abbrechen“; „Löschen“ nur per Klick oder ⌘⌫ im Dialog
+Status: doing
+
+### S-004 Board-Reihenfolge ändern
+Als Nutzer ziehe ich Boards in der Seitenleiste an eine neue Position.
+Screens: sidebar
+Depends: S-001
+Acceptance:
+- [unit] Die Reihenfolge (sortIndex) bleibt nach einem Neustart erhalten.
+UX:
+- Flow: Board in der Seitenleiste ziehen → Einfügelinie zeigt das Ziel → Loslassen → ⌘Z widerruft
+- Surface: direkt in der Seitenleiste
+- Words: „„Reihenfolge ändern“ widerrufen“
+- Access: VoiceOver-Aktionen „Nach oben“ und „Nach unten“ am Board
+Status: todo
+
+### S-005 Fläche verschieben
+Als Nutzer verschiebe ich die Fläche mit zwei Fingern auf dem Trackpad, mit dem Mausrad oder mit gedrückter Leertaste und Ziehen.
+Screens: board-karten
+Depends: S-001
+Acceptance:
+- [manual] Das Verschieben folgt den Fingern ohne Verzögerung. Die Fläche hat keinen Rand.
+- [snap] Das Punktraster bewegt sich mit der Fläche.
+UX:
+- Flow: zwei Finger, Mausrad (⇧ für waagerecht), Leertaste halten und ziehen → die Fläche folgt sofort → der Ausschnitt wird gespeichert (S-007)
+- Surface: Fläche
+- States: Zeiger wird beim Halten der Leertaste zur offenen Hand, beim Ziehen zur geschlossenen
+- Access: ohne Maus ⌥⌘-Pfeiltasten verschieben um eine halbe Fensterbreite
+Status: todo
+
+### S-006 Fläche zoomen
+Als Nutzer zoome ich mit Zwei-Finger-Pinch, mit ⌘+ / ⌘− oder mit ⌘0 (zurück auf 100 %).
+Screens: board-karten, board-zoom-25
+Depends: S-005
+Acceptance:
+- [unit] Der Zoom bleibt zwischen 10 % und 400 %.
+- [manual] Beim Pinch bleibt der Punkt unter dem Mauszeiger stehen.
+- [snap] Die aktuelle Zoomstufe steht in der Symbolleiste.
+UX:
+- Flow: Pinch, ⌘-Mausrad, ⌘+ / ⌘− / ⌘0 / ⌘9, Zoommenü in der Symbolleiste → Zoom um den Zeiger (Tastatur: um die Mitte)
+- Surface: Menü in der Symbolleiste (wenige Befehle an einem Bedienelement)
+- States: an den Grenzen 10 % / 400 % ist der passende Befehl ausgegraut
+- Words: „100 %“, „Vergrößern“, „Verkleinern“, „Originalgröße“, „Alles zeigen“; Hilfetext „Zoomstufe ändern“
+- Access: VoiceOver „Zoomstufe, 100 Prozent“; „Bewegung reduzieren“ schaltet die Zoom-Animation ab
+Status: todo
+
+### S-007 Ausschnitt wird je Board gespeichert
+Als Nutzer finde ich jedes Board nach einem Wechsel oder Neustart genau so vor, wie ich es verlassen habe.
+Depends: S-005, S-006
+Acceptance:
+- [unit] viewportX, viewportY und zoom werden gespeichert und wieder geladen.
+- [self] Board A wechseln zu B und zurück: Der Ausschnitt von A ist unverändert.
+UX:
+- Flow: nichts zu tun: Board wechseln oder App beenden → Ausschnitt bleibt
+- Surface: keine eigene
+- States: ein neues Board startet bei 100 % mit dem Punkt (0, 0) in der Mitte
+Status: todo
+
+### S-008 Textkarte anlegen
+Als Nutzer lege ich mit Doppelklick auf eine freie Stelle oder mit ⇧⌘N (in der Mitte des sichtbaren Bereichs) eine Textkarte an.
+Screens: board-karten
+Depends: S-001
+Acceptance:
+- [self] Die Karte erscheint an der Klickstelle, und ich kann sofort tippen.
+- [unit] Eine neue Karte liegt über allen anderen (höchster zIndex).
+- [unit] Eine Karte, die beim Verlassen leer ist, wird wieder entfernt.
+UX:
+- Flow: Doppelklick auf freie Fläche, ⇧⌘N, Symbolleiste [≡+], Kontextmenü Fläche, Knopf im Leerzustand → Karte im Modus Bearbeiten mit Cursor → Esc oder Klick daneben beendet → ⌘Z widerruft
+- Surface: direkt auf der Fläche
+- States: eine leere Karte verschwindet beim Verlassen, ohne Spur im Widerrufen-Menü
+- Words: „Neue Textkarte“, Hilfetext „Eine Textkarte anlegen (⇧⌘N)“, „„Neue Textkarte“ widerrufen“
+- Access: VoiceOver „Textkarte, leer, wird bearbeitet“
+Status: todo
+
+### S-009 Textkarte bearbeiten
+Als Nutzer bearbeite ich den Text einer Karte per Doppelklick oder ↩.
+Screens: karte-bearbeiten
+Depends: S-008
+Acceptance:
+- [self] Esc oder ein Klick daneben beendet die Bearbeitung, der Text bleibt erhalten.
+- [unit] Mehrzeiliger Text und Emojis bleiben unverändert gespeichert.
+- [snap] Eine Karte im Bearbeitungsmodus ist klar von einer nur ausgewählten Karte zu unterscheiden.
+UX:
+- Flow: Doppelklick auf die Karte, ↩ bei ausgewählter Karte, Kontextmenü „Bearbeiten“ → Cursor am Textende → Esc oder Klick daneben beendet → ⌘Z widerruft den ganzen Bearbeitungsschritt
+- Surface: direkt auf der Karte
+- States: langer Text wird beim Anzeigen unten ausgeblendet, beim Bearbeiten scrollt er
+- Words: „Bearbeiten“, „„Text bearbeiten“ widerrufen“
+- Access: Im Modus Bearbeiten gelten die normalen Textkürzel (⌘A wählt nur den Text aus)
+Status: todo
+
+### S-010 Karte bewegen
+Als Nutzer ziehe ich eine Karte mit der Maus an eine neue Position oder bewege sie mit den Pfeiltasten (mit ⇧ in 10er-Schritten).
+Depends: S-008
+Acceptance:
+- [unit] Die neue Position wird in Flächenkoordinaten gespeichert und hängt nicht vom Zoom ab.
+- [manual] Beim Ziehen klebt die Karte am Mauszeiger, auch bei 25 % und bei 400 %.
+- [unit] Eine gezogene Karte kommt nach vorne.
+UX:
+- Flow: Karte ziehen, Pfeiltasten (⇧ = 10 pt) → Karte kommt nach vorne → ⌘Z widerruft
+- Surface: Fläche
+- States: Zeiger beim Ziehen als Hand; leichte Hebung (Schatten) während des Ziehens
+- Words: „„Bewegen“ widerrufen“
+- Access: VoiceOver meldet am Ende „Bewegt“
+Status: todo
+
+### S-011 Kartengröße ändern
+Als Nutzer ändere ich die Größe einer Karte über einen Griff in der unteren rechten Ecke.
+Screens: karte-ausgewaehlt
+Depends: S-008
+Acceptance:
+- [unit] Eine Karte ist mindestens 80 × 40 Punkte groß.
+- [snap] Der Griff erscheint nur an ausgewählten Karten.
+UX:
+- Flow: Griff unten rechts ziehen → Größe folgt; Textkarten passen den Umbruch live an → ⌘Z widerruft
+- Surface: direkt an der Karte
+- States: ab der Mindestgröße bleibt die Karte stehen, ohne zu springen
+- Words: „„Größe ändern“ widerrufen“; Hilfetext am Griff „Größe ändern“
+- Access: ⌥⇧-Pfeiltasten ändern die Größe ohne Maus
+Status: todo
+
+### S-012 Karte löschen
+Als Nutzer lösche ich ausgewählte Karten mit ⌫ oder über das Kontextmenü „Löschen“.
+Depends: S-008
+Acceptance:
+- [unit] Die Karte ist danach aus der Datenbank verschwunden.
+- [self] ⌘Z bringt sie zurück (siehe S-022).
+UX:
+- Flow: ⌫, Bearbeiten > Löschen, Kontextmenü „Löschen“ → Karten verschwinden sofort → ⌘Z holt sie zurück
+- Surface: keine Rückfrage, weil man es widerrufen kann
+- Words: „Löschen“, „„Löschen“ widerrufen“
+- Access: VoiceOver-Aktion „Löschen“ an jeder Karte
+Status: todo
+
+### S-013 Automatisch speichern
+Als Nutzer speichere ich nie von Hand, alles bleibt erhalten.
+Depends: S-008
+Acceptance:
+- [unit] Änderungen werden spätestens 1 Sekunde nach der letzten Eingabe gespeichert, außerdem beim Beenden und beim Wechsel in eine andere App.
+- [self] Text tippen, App sofort mit ⌘Q beenden, neu starten: Der Text ist vollständig da.
+- [unit] Das Datenmodell läuft über `VersionedSchema` und einen `SchemaMigrationPlan` (V1). Ein Test öffnet eine V1-Datenbank und prüft, dass alles erhalten bleibt.
+UX:
+- Flow: keiner, Pinnwerk speichert von selbst
+- Surface: keine. Es gibt weder einen Speichern-Befehl noch einen Punkt für „ungesichert“.
+- States: falls das Speichern fehlschlägt, Hinweis „Änderungen konnten nicht gesichert werden. Pinnwerk versucht es erneut.“ und eine Warnmeldung beim Beenden
+Status: todo
+
+### S-014 500 Karten bleiben flüssig
+Als Nutzer arbeite ich auch auf einem vollen Board ohne Ruckeln.
+Screens: board-500
+Depends: S-005, S-006, S-010
+Acceptance:
+- [self] Ein Messlauf mit 500 Karten ergibt beim Verschieben und Zoomen im Mittel mindestens 60 Bilder pro Sekunde. Kein einzelnes Bild braucht länger als 33 ms. Die Werte stehen in `docs/PERFORMANCE.md`.
+- [self] Ein Board mit 500 Karten öffnet sich in unter 0,5 Sekunden.
+- [unit] Die Testdaten für die Messung entstehen nur in einer Testdatenbank, nie in den echten Daten.
+UX:
+- Surface: keine eigene; die Messung läuft als Selbsttest
+- States: Text und Bilder bleiben bei 10 % lesbar oder als ruhige Fläche; es gibt kein Aufblitzen beim Laden
+Status: todo
+
+---
+
+## M2 Bilder und Links (Phase 6)
+
+### S-015 Bild per Drag-and-drop
+Als Nutzer ziehe ich ein Bild (PNG, JPEG, HEIC, GIF, TIFF, WebP) aus dem Finder oder einer anderen App auf die Fläche oder wähle es über „Karte > Bild hinzufügen …“.
+Screens: board-bilder
+Depends: S-008
+Acceptance:
+- [unit] Die Bilddatei wird in den App-Ordner `Images/` kopiert. Das Löschen des Originals hat keine Auswirkung.
+- [self] Die Karte erscheint an der Ablagestelle im Seitenverhältnis des Bildes und höchstens 400 Punkte breit.
+- [unit] Mehrere Bilder auf einmal ergeben mehrere Karten, leicht versetzt.
+- [unit] Dateien, die keine Bilder sind, werden abgelehnt, und es entsteht keine leere Karte.
+UX:
+- Flow: Bilder auf die Fläche ziehen (die Fläche zeigt beim Darüberziehen einen Rahmen), Karte > Bild hinzufügen … (⇧⌘B), Symbolleiste [🖼+] → Karte an der Ablagestelle bzw. in der Mitte → ⌘Z widerruft
+- Surface: direkt auf der Fläche; die Dateiauswahl ist die des Systems
+- States: keine unterstützte Datei → Hinweis „Diese Datei ist kein unterstütztes Bild.“; bei vielen großen Bildern zeigen die Karten kurz einen Platzhalter
+- Words: „Bild hinzufügen …“, Hilfetext „Ein Bild auf das Board holen (⇧⌘B)“, „„Bild hinzufügen“ widerrufen“
+- Access: VoiceOver „Bildkarte, Dateiname“
+Status: todo
+
+### S-016 Bild einsetzen
+Als Nutzer setze ich ein Bild aus der Zwischenablage mit ⌘V ein.
+Depends: S-015
+Acceptance:
+- [self] Das Bild erscheint in der Mitte des sichtbaren Bereichs, als Kopie im App-Ordner.
+UX:
+- Flow: ⌘V, Bearbeiten > Einsetzen, Kontextmenü Fläche „Einsetzen“ → Bild in der Mitte des Ausschnitts → ⌘Z widerruft
+- Surface: direkt auf der Fläche
+- Words: „„Einsetzen“ widerrufen“
+Status: todo
+
+### S-017 Bildkarte anzeigen
+Als Nutzer sehe ich Bilder auch bei vielen Karten scharf und ohne Verzögerung.
+Depends: S-015, S-014
+Acceptance:
+- [unit] Für die Anzeige werden verkleinerte Vorschaubilder genutzt, nicht die vollen Originale.
+- [snap] Fehlt eine Bilddatei, erscheint ein Platzhalter mit dem Hinweis „Bild fehlt“ statt eines Absturzes.
+UX:
+- States: fehlende Datei → Platzhalter mit Bildsymbol und „Bild fehlt“; Kontextmenü „Im Finder zeigen“ ist dann ausgegraut
+- Access: VoiceOver „Bildkarte, Bild fehlt“
+Status: todo
+
+### S-018 Linkkarte anlegen
+Als Nutzer lege ich eine Linkkarte an: per Drag-and-drop einer URL, per ⌘V mit einer URL in der Zwischenablage oder über das Menü „Karte > Neuer Link …“ (⇧⌘L).
+Screens: board-links, link-dialog
+Depends: S-008
+Acceptance:
+- [unit] Nur http-, https- und mailto-Adressen werden angenommen.
+- [unit] Die App macht dabei keinen einzigen Netzwerkabruf. Ein Test prüft das, und die App-Sandbox hat keine Netzwerk-Berechtigung.
+- [snap] Die Karte zeigt Titel, Domain und ein Link-Symbol. Ohne eigenen Titel steht die Domain da.
+UX:
+- Flow: Adresse aus dem Browser ziehen, ⌘V mit einer Adresse in der Zwischenablage, ⇧⌘L, Symbolleiste [🔗+] → Sheet „Neuer Link“ (Adresse vorausgefüllt, wenn bekannt) → ↩ „Hinzufügen“, Esc „Abbrechen“ → Karte erscheint → ⌘Z widerruft
+- Surface: Sheet (kurze Aufgabe, abschließen oder abbrechen); beim Ziehen und Einsetzen ohne Sheet
+- States: ungültige Adresse → unter dem Feld „Gib eine Adresse mit http://, https:// oder mailto: ein.“, „Hinzufügen“ ausgegraut
+- Words: Felder „Adresse“ und „Titel (optional)“, Knöpfe „Hinzufügen“ / „Abbrechen“, Hilfetext „Einen Link auf das Board legen (⇧⌘L)“
+- Access: Fokus startet im Feld „Adresse“
+Status: todo
+
+### S-019 Linktitel bearbeiten
+Als Nutzer gebe ich einer Linkkarte einen eigenen Titel (Doppelklick oder ↩).
+Depends: S-018
+Acceptance:
+- [unit] Titel und URL lassen sich getrennt ändern.
+UX:
+- Flow: Doppelklick oder ↩ → Titel direkt auf der Karte bearbeiten; die Adresse über das Kontextmenü „Adresse bearbeiten …“ → Sheet „Link bearbeiten“
+- Surface: direkt (Titel) und Sheet (Adresse)
+- Words: „Adresse bearbeiten …“, „Link bearbeiten“, „Sichern“ / „Abbrechen“
+- Access: VoiceOver „Link: Titel, domain.de“
+Status: todo
+
+### S-020 Link im Browser öffnen
+Als Nutzer öffne ich einen Link mit ⌘-Klick, ⌘O oder dem Kontextmenü „Im Browser öffnen“.
+Depends: S-018
+Acceptance:
+- [self] Der Link öffnet sich im Standardbrowser, ein einfacher Klick wählt nur aus.
+UX:
+- Flow: ⌘-Klick, ⌘O, Kontextmenü „Im Browser öffnen“ → Standardbrowser öffnet die Adresse
+- Words: „Im Browser öffnen“; Hilfetext auf der Linkkarte zeigt die volle Adresse
+- Access: VoiceOver-Aktion „Im Browser öffnen“
+Status: todo
+
+---
+
+## M3 Auswahl, Rückgängig, Menüs (Phase 7)
+
+### S-021 Mehrere Karten auswählen
+Als Nutzer wähle ich mehrere Karten aus: ⇧-Klick oder ⌘-Klick, ein Rahmen auf freier Fläche, ⌘A.
+Screens: auswahl-mehrere
+Depends: S-008
+Acceptance:
+- [unit] Der Auswahlrahmen erfasst jede Karte, die er berührt.
+- [self] Esc hebt die Auswahl auf. Bewegen, Löschen und Pfeiltasten wirken auf alle ausgewählten Karten.
+UX:
+- Flow: Klick, ⇧-/⌘-Klick, Auswahlrahmen, ⌘A → Auswahl sichtbar → Esc hebt auf
+- Surface: Fläche
+- States: Auswahlrahmen halbtransparent in Akzentfarbe
+- Access: VoiceOver meldet „3 Karten ausgewählt“
+Status: todo
+
+### S-022 Rückgängig und Wiederholen
+Als Nutzer mache ich jeden Schritt mit ⌘Z rückgängig und wiederhole ihn mit ⇧⌘Z.
+Depends: S-008
+Acceptance:
+- [unit] Anlegen, Bearbeiten, Bewegen, Größe ändern, Löschen, Einsetzen und Duplizieren lassen sich rückgängig machen, jeweils als ein Schritt.
+- [unit] Das Bewegen mehrerer Karten ist ein einziger Rückgängig-Schritt.
+- [self] Das Menü „Bearbeiten“ nennt den Schritt, zum Beispiel „„Bewegen“ widerrufen“.
+- [unit] Ein gelöschtes Bild ist nach ⌘Z wieder sichtbar. Die Bilddatei wird erst gelöscht, wenn der Schritt nicht mehr rückgängig gemacht werden kann.
+UX:
+- Flow: ⌘Z / ⇧⌘Z, Bearbeiten-Menü → der Ausschnitt springt zur betroffenen Karte, wenn sie nicht sichtbar ist
+- Surface: Menü „Bearbeiten“
+- Words: „„Bewegen“ widerrufen“, „„Löschen“ wiederholen“ usw.; Namen aus dem Glossar
+- Access: VoiceOver sagt den widerrufenen Schritt an
+Status: todo
+
+### S-023 Kopieren und Einsetzen
+Als Nutzer kopiere ich (⌘C), schneide aus (⌘X) und setze ein (⌘V), auch in ein anderes Board.
+Depends: S-021
+Acceptance:
+- [unit] Eingesetzte Karten bekommen neue IDs, Bilder werden als eigene Dateien kopiert.
+- [self] Beim Einsetzen behalten die Karten ihre Abstände zueinander und erscheinen in der Mitte des sichtbaren Bereichs.
+- [unit] Kopierter Text landet zusätzlich als reiner Text in der Zwischenablage, für andere Apps.
+UX:
+- Flow: ⌘X / ⌘C / ⌘V, Bearbeiten-Menü, Kontextmenü → eingesetzte Karten in der Mitte des Ausschnitts, danach ausgewählt → ⌘Z widerruft
+- Words: „Ausschneiden“, „Kopieren“, „Einsetzen“
+Status: todo
+
+### S-024 Duplizieren
+Als Nutzer dupliziere ich die Auswahl mit ⌘D.
+Depends: S-021
+Acceptance:
+- [unit] Die Kopien liegen um 20 Punkte versetzt und sind danach ausgewählt.
+UX:
+- Flow: ⌘D, Bearbeiten > Duplizieren, Kontextmenü → Kopien 20 pt versetzt und ausgewählt → ⌘Z widerruft
+- Words: „Duplizieren“, „„Duplizieren“ widerrufen“
+Status: todo
+
+### S-025 Menüleiste und Tastenkürzel
+Als Nutzer finde ich jeden Befehl in der Menüleiste und erreiche ihn per Tastatur.
+Screens: menue-ablage, menue-bearbeiten, menue-karte, menue-darstellung
+Depends: S-001, S-008, S-022
+Acceptance:
+- [self] Ablage: Neues Board (⌘N), Board umbenennen, Board löschen … (⌘⌫), Sicherung exportieren … (⇧⌘E), Sicherung importieren … (⇧⌘I).
+- [self] Karte: Neue Textkarte (⇧⌘N), Neuer Link … (⇧⌘L), Bild hinzufügen … (⇧⌘B), Bearbeiten (↩), Im Browser öffnen (⌘O).
+- [self] Bearbeiten: Widerrufen, Wiederholen, Ausschneiden, Kopieren, Einsetzen, Duplizieren, Löschen, Alles auswählen.
+- [self] Darstellung: Vergrößern, Verkleinern, Originalgröße, Alles zeigen (⌘9), Seitenleiste ein/aus (⌃⌘S).
+- [self] Befehle, die gerade nicht passen, sind ausgegraut.
+UX:
+- Surface: Menüleiste, siehe `docs/UX.md` Abschnitt 4
+- States: Befehle ohne passende Auswahl sind ausgegraut, nicht ausgeblendet
+- Words: nur Glossar-Begriffe; „…“ bei Befehlen mit weiterer Eingabe
+Status: todo
+
+### S-026 Tastaturbedienung und VoiceOver
+Als Nutzer bediene ich die App ohne Maus, und VoiceOver beschreibt jede Karte.
+Depends: S-021
+Acceptance:
+- [self] Tab wechselt zwischen Seitenleiste und Fläche. Auf der Fläche wählen ⌥-Pfeiltasten die nächste Karte in dieser Richtung.
+- [self] VoiceOver liest zum Beispiel „Textkarte: Einkaufsliste …“, „Bildkarte“ oder „Link: Titel, Domain“ vor.
+- [snap] Der Tastaturfokus ist auf der Fläche in Hell und Dunkel gut sichtbar.
+UX:
+- Flow: Tab: Seitenleiste → Fläche (erste Karte in Leserichtung) → ⌥-Pfeiltasten weiter → ↩ Bearbeiten → Esc zurück
+- Access: siehe `docs/UX.md` Abschnitt 7; jede Karte hat Bezeichnung, Wert und Aktionen
+Status: todo
+
+---
+
+## M4 Sicherung, Icon, Abschluss (Phase 8)
+
+### S-027 Sicherung exportieren
+Als Nutzer exportiere ich alle Boards samt Bildern in eine `.pinnwerk-backup`-Datei.
+Depends: S-013, S-015
+Acceptance:
+- [unit] Die Datei enthält `boards.json` (mit Formatversion) und alle Bilder.
+- [unit] Export und anschließender Import in eine leere Testdatenbank ergeben inhaltlich identische Daten.
+UX:
+- Flow: Ablage > Sicherung exportieren … (⇧⌘E) → Sichern-Dialog mit Vorschlag „Pinnwerk-Sicherung 2026-11-29.pinnwerk-backup“ → „Sichern“ → Hinweis „Sicherung gespeichert“ mit Knopf „Im Finder zeigen“
+- Surface: Sichern-Dialog des Systems
+- States: dauert es länger als 0,5 s, erscheint ein Fortschrittsbalken in der Symbolleiste: „Sicherung wird erstellt …“
+Status: todo
+
+### S-028 Sicherung importieren
+Als Nutzer lese ich eine Sicherung wieder ein und wähle „Ersetzen“ oder „Hinzufügen“.
+Screens: import-dialog
+Depends: S-027
+Acceptance:
+- [snap] Der Dialog nennt die Zahl der Boards und Karten und fragt vor „Ersetzen“ ausdrücklich nach.
+- [unit] Vor „Ersetzen“ legt die App automatisch eine Sicherung des aktuellen Stands an.
+- [unit] Eine beschädigte oder fremde Datei wird mit einer verständlichen Meldung abgelehnt, und es wird nichts verändert.
+UX:
+- Flow: Ablage > Sicherung importieren … (⇧⌘I) → Öffnen-Dialog → Sheet „Sicherung importieren“ mit Zusammenfassung und Wahl „Boards hinzufügen“ (Standard) / „Alle Boards ersetzen“ → Knopf „Hinzufügen“ bzw. „Ersetzen“, Esc „Abbrechen“ → Hinweis „5 Boards importiert“
+- Surface: ein einziges Sheet (kurze Aufgabe, nur ein modales Fenster)
+- States: bei „Ersetzen“ erscheint im Sheet „Deine 4 aktuellen Boards werden ersetzt. Pinnwerk legt vorher automatisch eine Sicherung an.“; Fortschritt „Bilder werden importiert … 12 von 40“; Fehler „Diese Datei ist keine Pinnwerk-Sicherung oder sie ist beschädigt. Es wurde nichts verändert.“
+- Words: Titel „Sicherung importieren“, Text „„Pinnwerk-Sicherung 2026-11-29“ enthält 5 Boards mit 312 Karten.“
+Status: todo
+
+### S-029 Eigenes App-Icon
+Als Nutzer erkenne ich Pinnwerk im Dock an einem eigenen Icon.
+Depends: –
+Acceptance:
+- [snap] Das Icon ist in Hell, Dunkel und den getönten Darstellungen geprüft (ictool).
+UX:
+- States: Icon in Hell, Dunkel, getönt und mit Klarglas geprüft
+Status: todo
+
+### S-030 Installation nach ~/Applications
+Als Nutzer starte ich Pinnwerk aus `~/Applications` wie jede andere App.
+Depends: S-029
+Acceptance:
+- [manual] Ein Skript baut die Release-Version und kopiert sie nach `~/Applications`. Die App startet ohne Warnung von Gatekeeper (dem Mac-Schutz, der nicht signierte Apps prüft).
+- [self] Ein Neustart nach der Installation zeigt alle Daten.
+UX:
+- Flow: `scripts/install.sh` im Terminal → App liegt in ~/Applications → Start über Launchpad oder Spotlight
+Status: todo
+
+---
+
+## Abdeckung des Briefs
+
+| Brief / Version 1 | Stories |
+|---|---|
+| 1 Boards, Seitenleiste | S-001 – S-004 |
+| 2 Fläche, Zoom, Ausschnitt | S-005 – S-007 |
+| 3 Textkarten | S-008 – S-012 |
+| 4 Bildkarten | S-015 – S-017 |
+| 5 Linkkarten, kein Netzwerk | S-018 – S-020 |
+| 6 Auswahl, Kopieren, Einsetzen, Duplizieren | S-021, S-023, S-024 |
+| 7 Rückgängig, Speichern | S-013, S-022 |
+| 8 Menüs, Kürzel | S-025, S-026 |
+| Qualität 500 Karten | S-014 |
+| Sicherung | S-027, S-028 |
+| Icon, Installation | S-029, S-030 |
+
+## Testdaten (Seed)
+Die Snapshot-Seiten zeigen nur, was die Stories erlauben: Boards mit Namen,
+Text-, Bild- und Linkkarten mit eigenem Titel, frei platziert und in der Größe
+verändert. Keine Farben, Tags oder Symbole, denn die kann man in Version 1 nicht anlegen.
+
+## Später
+Unterboards · Aufgabenlisten · Spalten · Verbindungslinien · Suche · Export als PDF oder Bild ·
+Kartenfarben · Linkvorschau nach ausdrücklicher Zustimmung
+
+## Dropped
+- Konten und Anmeldung: Es gibt nur einen Nutzer.
+- Synchronisation und Cloud: nur dieser Mac.
+- Teilen und Zusammenarbeit: nur für mich.
+- iPhone- oder iPad-App: nicht geplant.
+- Bezahlfunktionen, App Store, Notarisierung: keine Veröffentlichung.
+- Linkvorschau in Version 1: keine Netzwerkabrufe.

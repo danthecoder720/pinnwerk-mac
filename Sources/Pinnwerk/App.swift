@@ -1,0 +1,82 @@
+import AppKit
+import SwiftData
+import SwiftUI
+import PinnwerkKit
+
+// Pinnwerk
+//   Pinnwerk                        die App
+//   APP_STORE=<datei> Pinnwerk      andere Datenbank verwenden (Tests, Versuche), muss in /tmp liegen
+//   APP_SNAPSHOT=<ordner> Pinnwerk  PNG jeder Snapshot-Seite in Hell und Dunkel speichern, dann beenden
+//   APP_SEED=1 Pinnwerk             leere /tmp-Datenbank mit Beispieldaten füllen (tools/snap.sh)
+//   Pinnwerk --selftest             Selbsttest auf einer /tmp-Datenbank, Ende mit 0 oder 1 (tools/selftest.sh)
+//   APP_GRID=1 Pinnwerk             4-pt-Raster und Layout-Proben über das Fenster legen
+
+@main
+struct PinnwerkApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var model = AppModel(container: Store.makeContainer())
+
+    var body: some Scene {
+        Window("Pinnwerk", id: "main") {
+            ContentView()
+                .environment(model)
+                .themed()
+                .overlay { if GridOverlay.enabled { GridOverlay() } }
+                .frame(minWidth: 760, minHeight: 480)
+        }
+        .modelContainer(model.container)
+        .defaultSize(width: 1100, height: 720)
+        .windowToolbarStyle(.unified)
+        .commands {
+            SidebarCommands()
+            CommandGroup(replacing: .newItem) {
+                Button("Neues Board") { model.addBoard() }
+                    .keyboardShortcut("n")
+            }
+        }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Aus dem Terminal gestartet ist der Prozess noch keine Vordergrund-App.
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    /// Das Ergebnis des Selbsttests wird nach normalem Beenden zum Exit-Code.
+    func applicationWillTerminate(_ notification: Notification) {
+        if SelfTest.requested { exit(SelfTest.exitCode) }
+    }
+}
+
+/// Wo die Daten liegen: ~/Library/Application Support/Pinnwerk/Pinnwerk.store
+enum Store {
+    /// True, wenn APP_STORE woandershin zeigt (Tests, Snapshots, Beispieldaten).
+    static var isOverridden: Bool {
+        !(ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty
+    }
+
+    static var url: URL {
+        if let path = ProcessInfo.processInfo.environment["APP_STORE"], !path.isEmpty {
+            // Eine Testdatenbank darf nie die echten Daten treffen.
+            precondition(path.hasPrefix("/tmp/") || path.hasPrefix("/private/tmp/"),
+                         "APP_STORE muss in /tmp liegen")
+            return URL(fileURLWithPath: path)
+        }
+        let dir = URL.applicationSupportDirectory.appending(path: "Pinnwerk", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appending(path: "Pinnwerk.store")
+    }
+
+    static func makeContainer() -> ModelContainer {
+        do {
+            return try PinnwerkStore.container(at: url)
+        } catch {
+            // Nichts löschen oder überschreiben: Die Datei bleibt unangetastet.
+            fatalError("Die Datenbank unter \(url.path) konnte nicht geöffnet werden: \(error)")
+        }
+    }
+}

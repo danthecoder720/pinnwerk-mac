@@ -1,0 +1,108 @@
+# Pinnwerk – Bedienkonzept
+
+Ohne Code. Die Begriffe stehen in `docs/GLOSSARY.md`, die Details je Aufgabe
+im `UX:`-Block der jeweiligen Story in `docs/STORIES.md`.
+
+## 1. Das Fenster
+
+```text
+┌───────────────┬──────────────────────────────────────────────────────────┐
+│ ● ● ●     [◧] │  Reiseideen                 [≡+] [🔗+] [🖼+]   [100 % ▾]  │  ← Symbolleiste
+├───────────────┼──────────────────────────────────────────────────────────┤
+│ BOARDS        │   ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  │
+│ ▸ Reiseideen  │   ·  ┌──────────┐ ·  ·  ·  ·  ┌────────────┐ ·  ·  ·  ·  │
+│   Küche       │   ·  │ Textkarte│ ·  ·  ·  ·  │  Bildkarte │ ·  ·  ·  ·  │
+│   Lesestoff   │   ·  └──────────┘ ·  ·  ·  ·  │            │ ·  ·  ·  ·  │
+│               │   ·  ·  ·  ·  ┌───────────┐  └────────────┘ ·  ·  ·  ·  │
+│               │   ·  ·  ·  ·  │ 🔗 Titel   │  ·  ·  ·  ·  ·  ·  ·  ·  ·  │
+│               │   ·  ·  ·  ·  │ domain.de │  ·  ·  ·  ·  ·  ·  ·  ·  ·  │
+│               │   ·  ·  ·  ·  └───────────┘  ·  ·  ·  ·  ·  ·  ·  ·  ·  │
+│ [+]           │   ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  │
+└───────────────┴──────────────────────────────────────────────────────────┘
+```
+
+- **Seitenleiste** (Systemstil von macOS 26): Überschrift „Boards“, darunter die Boards in eigener Reihenfolge, unten der Knopf [+] „Neues Board“. Ein- und ausblenden mit ⌃⌘S.
+- **Symbolleiste:** Der Fenstertitel ist der Boardname. Rechts stehen drei Knöpfe nur mit Symbol (Neue Textkarte, Neuer Link …, Bild hinzufügen …) und ein Menü mit der Zoomstufe („100 %“), das Vergrößern, Verkleinern, Originalgröße und Alles zeigen enthält.
+- **Fläche:** ohne Rand, mit einem dezenten Punktraster. Ab einer Zoomstufe unter 25 % wird das Raster ausgeblendet, damit es nicht flimmert.
+- **Kein Inspektor, keine zweite Fensterart.** Alles wird direkt auf der Karte bearbeitet.
+
+## 2. Karten: Aussehen nach Zustand
+
+| Zustand | Aussehen | Nicht nur Farbe, weil … |
+|---|---|---|
+| Normal | Fläche in Kartenfarbe (hell: fast weiß, dunkel: dunkles Grau), feiner Rand, leichter Schatten | – |
+| Zeiger darüber | Rand etwas kräftiger, sonst keine Verschiebung des Layouts | – |
+| Ausgewählt | 2-pt-Rand in der Akzentfarbe des Systems, Griff unten rechts | Der Griff erscheint zusätzlich. |
+| Bearbeiten | Rand in Akzentfarbe, Textcursor, Karte leicht angehoben (stärkerer Schatten) | Cursor und Schatten |
+| Tastaturfokus | Systemfokusring | Systemstandard |
+
+Langer Text wird unten mit einem weichen Ausblenden abgeschnitten. Im Modus
+Bearbeiten scrollt der ganze Text in der Karte.
+
+## 3. Maus, Trackpad, Tastatur auf der Fläche
+
+| Geste | Wirkung |
+|---|---|
+| Klick auf eine Karte | auswählen (die bisherige Auswahl wird ersetzt) |
+| ⇧-Klick / ⌘-Klick | zur Auswahl hinzufügen oder entfernen |
+| Ziehen auf freier Fläche | Auswahlrahmen |
+| Ziehen einer Karte | Bewegen (alle ausgewählten Karten) |
+| Doppelklick auf freie Fläche | Neue Textkarte an dieser Stelle |
+| Doppelklick auf eine Karte, oder ↩ | Bearbeiten (Textkarte: Text · Linkkarte: Titel · Bildkarte: nichts) |
+| ⌘-Klick auf eine Linkkarte, oder ⌘O | Im Browser öffnen |
+| Zwei Finger / Mausrad | Verschieben |
+| Leertaste halten und ziehen | Verschieben (der Zeiger wird zur Hand) |
+| Pinch / ⌘-Mausrad | Zoom um den Zeiger |
+| Pfeiltasten (⇧ = 10 pt) | Auswahl bewegen |
+| ⌥-Pfeiltasten | nächste Karte in dieser Richtung auswählen |
+| Esc | erst Bearbeiten beenden, dann Auswahl aufheben |
+| ⌫ | Auswahl löschen (mit ⌘Z zurückholbar) |
+| Rechtsklick | Kontextmenü der Karte oder der freien Fläche |
+
+**Kontextmenü Karte:** Bearbeiten · Im Browser öffnen (nur Link) · Adresse bearbeiten … (nur Link) · Im Finder zeigen (nur Bild) · — · Ausschneiden · Kopieren · Duplizieren · — · Löschen
+**Kontextmenü freie Fläche:** Neue Textkarte · Neuer Link … · Bild hinzufügen … · Einsetzen · — · Alles auswählen · Alles zeigen
+
+## 4. Menüleiste
+
+| Menü | Befehle (Kürzel) |
+|---|---|
+| Pinnwerk | Über Pinnwerk · Pinnwerk ausblenden ⌘H · Pinnwerk beenden ⌘Q (keine Einstellungen in Version 1) |
+| Ablage | Neues Board ⌘N · Board umbenennen · Board löschen … ⌘⌫ · — · Sicherung exportieren … ⇧⌘E · Sicherung importieren … ⇧⌘I · — · Fenster schließen ⌘W |
+| Bearbeiten | „…“ widerrufen ⌘Z · „…“ wiederholen ⇧⌘Z · — · Ausschneiden ⌘X · Kopieren ⌘C · Einsetzen ⌘V · Duplizieren ⌘D · Löschen ⌫ · Alles auswählen ⌘A |
+| Karte | Neue Textkarte ⇧⌘N · Neuer Link … ⇧⌘L · Bild hinzufügen … ⇧⌘B · — · Bearbeiten ↩ · Im Browser öffnen ⌘O |
+| Darstellung | Vergrößern ⌘+ · Verkleinern ⌘− · Originalgröße ⌘0 · Alles zeigen ⌘9 · — · Seitenleiste ein-/ausblenden ⌃⌘S · Vollbild ⌃⌘F |
+| Fenster / Hilfe | Systemstandard |
+
+Hinweis: Im deutschen macOS heißt ⌘V „Einsetzen“. Deshalb gibt es kein Menü
+„Einfügen“, und neue Karten stehen im Menü „Karte“.
+
+## 5. Oberflächen (in welcher Form etwas erscheint)
+
+| Funktion | Oberfläche | Grund (Regel aus bama:ux-design) |
+|---|---|---|
+| Board umbenennen, Text bearbeiten, Titel bearbeiten | direkt an Ort und Stelle | ändert einen Wert, der schon zu sehen ist |
+| Neuer Link … / Adresse bearbeiten … | Sheet „Neuer Link“ / „Link bearbeiten“ | kurze Aufgabe, die abgeschlossen oder abgebrochen wird |
+| Zoomstufe | Menü in der Symbolleiste | wenige Befehle an einem Bedienelement |
+| Board löschen | Bestätigungsdialog | selten, zerstört Daten, nicht widerrufbar |
+| Sicherung importieren | ein einziges Sheet mit Wahl „Hinzufügen / Ersetzen“ | kurze Aufgabe. Es gibt nur ein modales Fenster, also keinen zusätzlichen Dialog |
+| Bestätigung „Sicherung gespeichert“, „Kein Bild“ | Hinweis unten auf der Fläche | Information ohne nötige Aktion, deshalb keine Warnmeldung |
+
+## 6. Zustände
+
+| Ansicht | Leer | Fehler | Zu viel |
+|---|---|---|---|
+| Fenster ohne Boards | „Noch keine Boards“ · „Ein Board ist eine freie Fläche für Notizen, Bilder und Links.“ · Knopf „Neues Board“ | – | – |
+| Leeres Board | in der Mitte: „Doppelklicke, um eine Textkarte anzulegen, oder ziehe Bilder und Links hierher.“ · Knopf „Neue Textkarte“ | – | – |
+| Seitenleiste | – | – | lange Namen werden mit „…“ gekürzt, der volle Name steht im Hilfetext |
+| Bildkarte | – | Platzhalter mit Symbol und „Bild fehlt“ | verkleinerte Vorschaubilder |
+| Ablegen auf der Fläche | – | Hinweis „Diese Datei ist kein unterstütztes Bild.“ | mehrere Dateien ergeben versetzte Karten |
+| Link-Sheet | – | unter dem Feld: „Gib eine Adresse mit http://, https:// oder mailto: ein.“ | – |
+| Import | – | „Diese Datei ist keine Pinnwerk-Sicherung oder sie ist beschädigt. Es wurde nichts verändert.“ | Fortschritt „Bilder werden importiert … 12 von 40“, Knopf „Abbrechen“ bis zum Schreiben |
+| 500 Karten | – | – | flüssig (S-014). Außerhalb des Ausschnitts wird nichts gezeichnet. |
+
+## 7. Bewegung und Barrierefreiheit
+- Zoom per Menü oder Tastatur animiert in 0,2 Sekunden. Mit „Bewegung reduzieren“ springt er sofort, Pinch folgt immer direkt.
+- Die Tab-Reihenfolge ist Seitenleiste → Fläche. Auf der Fläche wählt Tab die erste Karte in Leserichtung (oben links nach unten rechts), danach führen die ⌥-Pfeiltasten weiter.
+- VoiceOver: Die Fläche heißt „Board Reiseideen, 23 Karten“. Jede Karte ist ein eigenes Element mit den Aktionen Bearbeiten, Löschen und (bei Links) Im Browser öffnen. Eine bewegte Karte meldet ihre Position nicht dauernd, nur am Ende „Bewegt“.
+- Erhöhter Kontrast: Kartenränder werden kräftiger, das Punktraster dunkler.
+- Mindestschriftgröße 11 pt. Kartentext 13 pt bei 100 %, er wird mit der Fläche gezoomt.
