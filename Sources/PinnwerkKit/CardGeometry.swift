@@ -43,6 +43,23 @@ public enum CardGeometry {
                height: max(minHeight, bottomRight.y - rect.minY))
     }
 
+    /// Größe ändern mit festem Seitenverhältnis (Bildkarten): die Breite folgt dem Zeiger,
+    /// die Höhe dem Bild. Mindestgröße gilt für beide Seiten.
+    public static func resizedKeepingAspect(_ rect: CGRect, bottomRight: CGPoint) -> CGRect {
+        let ratio = rect.height / max(rect.width, 1)
+        var width = max(minWidth, bottomRight.x - rect.minX)
+        if width * ratio < minHeight { width = minHeight / ratio }
+        return CGRect(x: rect.minX, y: rect.minY, width: width, height: width * ratio)
+    }
+
+    /// Neue Linkkarte: Titel und Domain haben Platz, Link-Symbol links.
+    public static let linkCardSize = CGSize(width: 240, height: 64)
+
+    /// Mehrere neue Karten auf einmal liegen leicht versetzt übereinander (S-015).
+    public static func cascaded(_ origin: CGPoint, index: Int) -> CGPoint {
+        CGPoint(x: origin.x + Double(index) * 24, y: origin.y + Double(index) * 24)
+    }
+
     public static func clampedSize(width: Double, height: Double) -> CGSize {
         CGSize(width: max(minWidth, width), height: max(minHeight, height))
     }

@@ -1,9 +1,9 @@
 # Pinnwerk – Leistung (S-014)
 
-Stand: Phase 5, 29.11.2026. Mac mit Apple Silicon, Bildschirm mit 60 Hz, macOS 27.3,
+Stand: Phase 6, 29.11.2026. Mac mit Apple Silicon, Bildschirm mit 60 Hz, macOS 27.3,
 Release-Build.
 
-## Ergebnis
+## Ergebnis (500 Textkarten, Phase 5)
 
 | Messung (500 Textkarten) | Wert | Ziel |
 | --- | --- | --- |
@@ -13,6 +13,23 @@ Release-Build.
 | Verschieben bei 10 % (alle 500 sichtbar) | 60,0 Bilder/s, längstes Bild 16,8 ms, 0 über 33 ms | ≥ 60, keins über 33 ms |
 | Zoomen zwischen 10 % und 200 % | 60,0 Bilder/s, längstes Bild 16,8 ms, 0 über 33 ms | ≥ 60, keins über 33 ms |
 | Arbeit auf dem Hauptthread je Bild | Mittel 0,3–0,8 ms, max 12,7 ms | unter 16,7 ms |
+
+## Mit Bildern (Phase 6, S-017)
+
+Gleiches Board, aber jede fünfte Karte ist ein Foto: 100 eigene Bilddateien mit
+1600 × 1200 Pixeln, wie aus dem Finder gezogen.
+
+| Messung (400 Text- und 100 Bildkarten) | Wert | Ziel |
+| --- | --- | --- |
+| 100 Fotos in den Bilder-Ordner kopieren, samt Vorschaubild | 4,1 s (einmalig beim Hinzufügen) | – |
+| Board öffnen | 175 ms, Aufbau der Kartenebenen 49 ms | unter 500 ms |
+| Verschieben bei 50 % und 10 %, Zoomen 10–200 % | je 60,0 Bilder/s, längstes Bild 16,8 ms, 0 über 33 ms | ≥ 60, keins über 33 ms |
+| Alle 100 Bilder bei 10 % sichtbar und geladen | nach 0,48 s | – |
+| Arbeitsspeicher der App | 39 MB vor dem Öffnen, 198 MB mit allen Bildern bei 10 %, 183 MB bei 100 % | – |
+
+Bilder werden im Hintergrund geladen, nur für Karten in Sichtweite und nur so groß,
+wie sie auf dem Bildschirm erscheinen (128 bis 1024 Pixel aus dem Vorschaubild,
+2048 aus dem Original bei starkem Zoom). Karten weit außerhalb geben ihr Bild frei.
 
 ## So wird gemessen
 
@@ -46,4 +63,5 @@ tools/bench.sh
 - Verschoben und gezoomt wird vom Programm, nicht mit einem echten Trackpad.
   Das echte Gefühl bitte von Hand prüfen.
 - Gemessen auf einem 60-Hz-Bildschirm. Auf 120 Hz (ProMotion) ist nicht gemessen.
-- Nur Textkarten. Bildkarten kommen in Phase 6 und werden dann neu gemessen.
+- Die Testfotos sind einfache, erzeugte Bilder. Echte Fotos (z. B. 48 Megapixel vom iPhone)
+  brauchen beim Hinzufügen länger; beim Anzeigen zählt nur das Vorschaubild.

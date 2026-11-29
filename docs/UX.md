@@ -108,14 +108,24 @@ Hinweis: Im deutschen macOS heißt ⌘V „Einsetzen“. Deshalb gibt es kein Me
 - Erhöhter Kontrast: Kartenränder werden kräftiger, das Punktraster dunkler.
 - Mindestschriftgröße 11 pt. Kartentext 13 pt bei 100 %, er wird mit der Fläche gezoomt.
 
-## 8. Abweichungen im Stand nach Phase 5
+## 8. Abweichungen im Stand nach Phase 6
 
 - **⌘⌫ und ↩ sind keine Menükürzel.** Ein Menükürzel greift auch, während man in
   einem Textfeld tippt. Darum löscht ⌘⌫ ein Board nur, wenn die Seitenleiste den
   Fokus hat, und ↩ beginnt das Bearbeiten nur auf der Fläche. Im Menü stehen
   „Board löschen …“ und „Bearbeiten“ ohne Kürzel.
-- **Kommt in Phase 6:** die Knöpfe und Menübefehle „Neuer Link …“ und
-  „Bild hinzufügen …“, „Im Browser öffnen“, „Einsetzen“.
+- **Seit Phase 6 da:** „Neuer Link …“ (⇧⌘L), „Bild hinzufügen …“ (⇧⌘B),
+  „Im Browser öffnen“ (⌘O), „Einsetzen“ (⌘V) im Menü, in der Symbolleiste und im Kontextmenü.
+- **Linkkarte ohne eigenen Titel:** Die erste Zeile zeigt die Domain, die zweite die
+  Adresse ohne „https://www.“ (statt zweimal die Domain). Bei mailto steht „E-Mail“ darunter.
+- **Adresse ohne http:** „www.beispiel.de“ im Sheet wird zu https://www.beispiel.de.
+  Beim Einsetzen und Ziehen zählen nur vollständige Adressen, damit Text wie „z.B.“ kein Link wird.
+- **⌘-Klick auf eine Linkkarte öffnet den Link** (S-020). Ab Phase 7 fügt ⌘-Klick sonst
+  Karten zur Auswahl hinzu; eine Linkkarte kommt dann mit ⇧-Klick dazu.
+- **Bildkarten behalten beim Ändern der Größe ihr Seitenverhältnis.**
+- **Bilder gelöschter Karten** kommen beim nächsten Start in den Papierkorb des Macs
+  (zurückholbar), nicht sofort. So kann ⌘Z in Phase 7 sie zurückbringen.
+- **Kommt in Phase 7:** ⌘Z für „Bild hinzufügen“, „Einsetzen“ und neue Links.
 - **Kommt in Phase 7:** Auswahlrahmen, ⌥-Pfeiltasten zur nächsten Karte,
   „Alles auswählen“, Widerrufen, Kopieren.
-- **Kommt in Phase 6/7:** Sicherung exportieren und importieren.
+- **Kommt in Phase 8:** Sicherung exportieren und importieren (mit dem Bilder-Ordner).

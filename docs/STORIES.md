@@ -234,7 +234,7 @@ UX:
 - States: keine unterstützte Datei → Hinweis „Diese Datei ist kein unterstütztes Bild.“; bei vielen großen Bildern zeigen die Karten kurz einen Platzhalter
 - Words: „Bild hinzufügen …“, Hilfetext „Ein Bild auf das Board holen (⇧⌘B)“, „„Bild hinzufügen“ widerrufen“
 - Access: VoiceOver „Bildkarte, Dateiname“
-Status: todo
+Status: done
 
 ### S-016 Bild einsetzen
 Als Nutzer setze ich ein Bild aus der Zwischenablage mit ⌘V ein.
@@ -245,7 +245,7 @@ UX:
 - Flow: ⌘V, Bearbeiten > Einsetzen, Kontextmenü Fläche „Einsetzen“ → Bild in der Mitte des Ausschnitts → ⌘Z widerruft
 - Surface: direkt auf der Fläche
 - Words: „„Einsetzen“ widerrufen“
-Status: todo
+Status: done
 
 ### S-017 Bildkarte anzeigen
 Als Nutzer sehe ich Bilder auch bei vielen Karten scharf und ohne Verzögerung.
@@ -256,7 +256,7 @@ Acceptance:
 UX:
 - States: fehlende Datei → Platzhalter mit Bildsymbol und „Bild fehlt“; Kontextmenü „Im Finder zeigen“ ist dann ausgegraut
 - Access: VoiceOver „Bildkarte, Bild fehlt“
-Status: todo
+Status: done
 
 ### S-018 Linkkarte anlegen
 Als Nutzer lege ich eine Linkkarte an: per Drag-and-drop einer URL, per ⌘V mit einer URL in der Zwischenablage oder über das Menü „Karte > Neuer Link …“ (⇧⌘L).
@@ -265,6 +265,7 @@ Depends: S-008
 Acceptance:
 - [unit] Nur http-, https- und mailto-Adressen werden angenommen.
 - [unit] Die App macht dabei keinen einzigen Netzwerkabruf. Ein Test prüft das, und die App-Sandbox hat keine Netzwerk-Berechtigung.
+  Stand Phase 6: Der Test prüft den ganzen Quellcode auf Netzwerk-Funktionen. Die App-Sandbox ist noch nicht eingeschaltet, weil sie den Speicherort der Daten verschiebt. Entscheidung offen für Phase 8.
 - [snap] Die Karte zeigt Titel, Domain und ein Link-Symbol. Ohne eigenen Titel steht die Domain da.
 UX:
 - Flow: Adresse aus dem Browser ziehen, ⌘V mit einer Adresse in der Zwischenablage, ⇧⌘L, Symbolleiste [🔗+] → Sheet „Neuer Link“ (Adresse vorausgefüllt, wenn bekannt) → ↩ „Hinzufügen“, Esc „Abbrechen“ → Karte erscheint → ⌘Z widerruft
@@ -272,7 +273,7 @@ UX:
 - States: ungültige Adresse → unter dem Feld „Gib eine Adresse mit http://, https:// oder mailto: ein.“, „Hinzufügen“ ausgegraut
 - Words: Felder „Adresse“ und „Titel (optional)“, Knöpfe „Hinzufügen“ / „Abbrechen“, Hilfetext „Einen Link auf das Board legen (⇧⌘L)“
 - Access: Fokus startet im Feld „Adresse“
-Status: todo
+Status: done
 
 ### S-019 Linktitel bearbeiten
 Als Nutzer gebe ich einer Linkkarte einen eigenen Titel (Doppelklick oder ↩).
@@ -284,7 +285,7 @@ UX:
 - Surface: direkt (Titel) und Sheet (Adresse)
 - Words: „Adresse bearbeiten …“, „Link bearbeiten“, „Sichern“ / „Abbrechen“
 - Access: VoiceOver „Link: Titel, domain.de“
-Status: todo
+Status: done
 
 ### S-020 Link im Browser öffnen
 Als Nutzer öffne ich einen Link mit ⌘-Klick, ⌘O oder dem Kontextmenü „Im Browser öffnen“.
@@ -295,7 +296,7 @@ UX:
 - Flow: ⌘-Klick, ⌘O, Kontextmenü „Im Browser öffnen“ → Standardbrowser öffnet die Adresse
 - Words: „Im Browser öffnen“; Hilfetext auf der Linkkarte zeigt die volle Adresse
 - Access: VoiceOver-Aktion „Im Browser öffnen“
-Status: todo
+Status: done
 
 ---
 

@@ -14,6 +14,8 @@ verwendet Pinnwerk Apples deutsche Standardwörter.
 | Karte | Ein Element auf der Fläche (Oberbegriff) | Notiz, Element, Objekt, Block |
 | Textkarte | Karte mit frei geschriebenem Text | Notiz, Textfeld, Zettel |
 | Bildkarte | Karte, die ein in Pinnwerk kopiertes Bild zeigt | Foto, Grafik |
+| Bilder-Ordner | Ordner `Images/` neben der Datenbank, in den Pinnwerk jedes Bild kopiert | Mediathek, Cache |
+| Vorschaubild | Verkleinerte Kopie eines Bildes, die die Fläche anzeigt | Thumbnail |
 | Linkkarte | Karte mit Adresse und eigenem Titel | Lesezeichen, URL-Karte |
 | Adresse | Die Webadresse einer Linkkarte (http, https, mailto) | URL, Link-Ziel |
 | Titel | Der selbst gewählte Name einer Linkkarte | Überschrift, Label |

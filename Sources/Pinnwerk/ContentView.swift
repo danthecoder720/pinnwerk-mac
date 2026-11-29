@@ -20,8 +20,12 @@ struct ContentView: View {
         } message: { board in
             Text(deleteMessage(board))
         }
+        .sheet(item: $model.linkSheet) { request in
+            LinkSheet(request: request)
+        }
         .task {
             SeedData.insertIfRequested(into: model)
+            model.moveUnusedImagesToTrash()
             if model.selectedBoard == nil { model.selectedBoard = boards.first?.uid }
             SelfTest.runIfRequested(model: model)
             Bench.runIfRequested(model: model)
@@ -36,6 +40,7 @@ struct ContentView: View {
                 .overlay {
                     if board.cards.isEmpty { EmptyBoardHint() }
                 }
+                .overlay(alignment: .bottom) { NoticeView() }
                 .navigationTitle(board.name)
                 .toolbar { BoardToolbar() }
                 .ignoresSafeArea(edges: .top)
@@ -96,9 +101,13 @@ private struct BoardToolbar: ToolbarContent {
     @Environment(AppModel.self) private var model
 
     var body: some ToolbarContent {
-        ToolbarItem {
+        ToolbarItemGroup {
             Button("Neue Textkarte", systemImage: "note.text.badge.plus") { model.canvas?.createTextCardInCenter() }
                 .help("Eine Textkarte anlegen (⇧⌘N)")
+            Button("Neuer Link …", systemImage: "link.badge.plus") { model.askForNewLink() }
+                .help("Einen Link auf das Board legen (⇧⌘L)")
+            Button("Bild hinzufügen …", systemImage: "photo.badge.plus") { model.canvas?.chooseImages() }
+                .help("Ein Bild auf das Board holen (⇧⌘B)")
         }
         ToolbarSpacer(.fixed)
         ToolbarItem {

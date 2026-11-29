@@ -15,9 +15,9 @@ final class BoardCanvasView: NSView {
 
     private let grid = DotGridLayer()
     private let world = CALayer()
-    private var layers: [UUID: CardLayer] = [:]
-    private var cards: [UUID: Card] = [:]
-    private(set) var selection: Set<UUID> = [] { didSet { selectionChanged(from: oldValue) } }
+    var layers: [UUID: CardLayer] = [:]
+    var cards: [UUID: Card] = [:]
+    var selection: Set<UUID> = [] { didSet { selectionChanged(from: oldValue) } }
     private(set) var editingID: UUID?
     private var editor: CardEditor?
 
@@ -28,6 +28,15 @@ final class BoardCanvasView: NSView {
     }
     private var drag: Drag?
     private var spaceHeld = false
+    /// Öffnet Links im Standardbrowser. Der Selbsttest ersetzt das, damit kein Browser aufgeht.
+    var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    private var loader: ImageLoader? {
+        if _loader == nil, let store = model?.images { _loader = ImageLoader(store: store) }
+        return _loader
+    }
+    private var _loader: ImageLoader?
+    /// Rahmen beim Darüberziehen von Bildern und Links (S-015).
+    let dropHighlight = CAShapeLayer()
     private lazy var settle = Debouncer(delay: .milliseconds(180)) { [weak self] in self?.viewportSettled() }
 
     override var isFlipped: Bool { true }
@@ -42,6 +51,12 @@ final class BoardCanvasView: NSView {
         world.actions = ["transform": NSNull(), "sublayers": NSNull()]
         layer?.addSublayer(grid)
         layer?.addSublayer(world)
+        dropHighlight.fillColor = nil
+        dropHighlight.lineWidth = 3
+        dropHighlight.isHidden = true
+        dropHighlight.actions = ["hidden": NSNull(), "path": NSNull(), "strokeColor": NSNull()]
+        layer?.addSublayer(dropHighlight)
+        registerForDraggedTypes([.fileURL, .URL, .png, .tiff, .string, Self.jpegType, Self.heicType])
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
     }
@@ -84,15 +99,18 @@ final class BoardCanvasView: NSView {
             if layers[card.uid] == nil { addLayer(for: card) } else { refresh(card) }
         }
         CATransaction.commit()
+        updateImages()
         updateAccessibility()
     }
 
-    private func addLayer(for card: Card) {
+    func addLayer(for card: Card) {
         let layer = CardLayer(uid: card.uid)
         layer.apply(appearance: effectiveAppearance, highContrast: highContrast)
         layer.setZoom(viewport.zoom, backingScale: backingScale)
         layer.zPosition = CGFloat(card.zIndex)
-        layer.update(frame: rect(of: card), text: card.text)
+        layer.imageFile = card.imageFile
+        layer.setContent(content(of: card))
+        layer.update(frame: rect(of: card))
         if let culledAt, bounds.width > 0 {
             let visible = culledAt.visibleCanvasRect(viewSize: bounds.size)
             layer.isNearScreen = visible.insetBy(dx: -visible.width, dy: -visible.height).intersects(rect(of: card))
@@ -114,19 +132,68 @@ final class BoardCanvasView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer.zPosition = CGFloat(card.zIndex)
-        layer.update(frame: rect(of: card), text: card.text)
+        if layer.imageFile != card.imageFile {
+            layer.imageFile = card.imageFile
+            layer.setImage(nil, step: 0)
+        }
+        let wasMissing = layer.content == .image(missing: true)
+        layer.setContent(wasMissing ? layer.content : content(of: card))
+        layer.update(frame: rect(of: card))
         CATransaction.commit()
+        if card.kind == .image { updateImages() }
     }
 
-    private func rect(of card: Card) -> CGRect {
+    /// Was eine Karte zeigt. Ob ein Bild fehlt, stellt erst das Laden fest.
+    private func content(of card: Card) -> CardContent {
+        switch card.kind {
+        case .text: .text(card.text)
+        case .link: .link(title: LinkAddress.displayTitle(title: card.linkTitle, address: card.linkURL),
+                          domain: LinkAddress.subtitle(title: card.linkTitle, address: card.linkURL))
+        case .image: .image(missing: card.imageFile.isEmpty)
+        }
+    }
+
+    /// Bildkarten in Sichtweite bekommen ihr Bild in passender Auflösung, alle anderen geben
+    /// es frei (S-017). Läuft nach dem Abgleich der Sichtweite und wenn der Zoom zur Ruhe kommt.
+    private func updateImages() {
+        guard let loader else { return }
+        let scale = Double(backingScale)
+        for (id, layer) in layers {
+            guard case .image(let missing) = layer.content, !missing, let card = cards[id] else { continue }
+            if layer.isNearScreen {
+                let step = ImageStore.pixelStep(cardSize: rect(of: card).size, zoom: viewport.zoom, backingScale: scale)
+                guard layer.loadedStep < step, layer.requestedStep < step else { continue }
+                layer.requestedStep = step
+                let file = card.imageFile
+                loader.load(file, step: step) { [weak self, weak layer] image in
+                    guard let self, let layer, layer.imageFile == file, layer.requestedStep == step else { return }
+                    CATransaction.begin()
+                    CATransaction.setDisableActions(true)
+                    if let image {
+                        if layer.isNearScreen { layer.setImage(image, step: step) } else { layer.requestedStep = 0 }
+                    } else if !loader.store.exists(file) {
+                        layer.setContent(.image(missing: true))
+                        self.accessibilityCache = nil
+                    } else {
+                        layer.requestedStep = 0
+                    }
+                    CATransaction.commit()
+                }
+            } else if layer.loadedStep > 0 || layer.requestedStep > 0 {
+                layer.setImage(nil, step: 0)
+            }
+        }
+    }
+
+    func rect(of card: Card) -> CGRect {
         CGRect(x: card.x, y: card.y, width: card.width, height: card.height)
     }
 
-    private var items: [CardGeometry.Item] {
+    var items: [CardGeometry.Item] {
         cards.values.map { CardGeometry.Item(id: $0.uid, rect: rect(of: $0), z: $0.zIndex) }
     }
 
-    private var backingScale: CGFloat { window?.backingScaleFactor ?? 2 }
+    var backingScale: CGFloat { window?.backingScaleFactor ?? 2 }
     private var highContrast: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
 
     // MARK: Ausschnitt
@@ -192,6 +259,7 @@ final class BoardCanvasView: NSView {
             guard let card = cards[id] else { continue }
             layer.isNearScreen = near.intersects(rect(of: card))
         }
+        updateImages()
     }
 
     /// Nach dem Verschieben oder Zoomen: Text scharf rastern, Ränder anpassen, Ausschnitt merken.
@@ -201,6 +269,7 @@ final class BoardCanvasView: NSView {
         let scale = backingScale
         for layer in layers.values { layer.setZoom(viewport.zoom, backingScale: scale) }
         CATransaction.commit()
+        updateImages()
         if model?.zoomPercent != viewport.percent { model?.zoomPercent = viewport.percent }
         storeViewport()
         accessibilityCache = nil
@@ -313,6 +382,12 @@ final class BoardCanvasView: NSView {
             return
         }
         let hit = CardGeometry.topmost(at: p, in: items)
+        // S-020: ⌘-Klick auf eine Linkkarte öffnet den Link, ein einfacher Klick wählt nur aus.
+        if event.modifierFlags.contains(.command), let hit, cards[hit]?.kind == .link {
+            selection = [hit]
+            openLink(hit)
+            return
+        }
         if event.clickCount == 2 {
             if let hit { beginEditing(hit) } else { createTextCard(at: p) }
             return
@@ -363,17 +438,17 @@ final class BoardCanvasView: NSView {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             for id in ids {
-                guard let r = original[id], let card = cards[id] else { continue }
-                layers[id]?.update(frame: r.offsetBy(dx: dx, dy: dy), text: card.text)
+                guard let r = original[id] else { continue }
+                layers[id]?.update(frame: r.offsetBy(dx: dx, dy: dy))
             }
             CATransaction.commit()
             self.drag = .move(ids: ids, start: start, original: original, moved: true)
         case .resize(let id, let original):
             guard let card = cards[id] else { return }
-            let r = CardGeometry.resized(original, bottomRight: canvasPoint(event))
+            let r = resized(card, original, to: canvasPoint(event))
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            layers[id]?.update(frame: r, text: card.text)
+            layers[id]?.update(frame: r)
             CATransaction.commit()
         }
     }
@@ -395,8 +470,14 @@ final class BoardCanvasView: NSView {
             announce("Bewegt")
         case .resize(let id, let original):
             guard let card = cards[id] else { return }
-            setRect(of: card, to: CardGeometry.resized(original, bottomRight: canvasPoint(event)))
+            setRect(of: card, to: resized(card, original, to: canvasPoint(event)))
         }
+    }
+
+    /// Bildkarten behalten beim Ändern der Größe ihr Seitenverhältnis.
+    private func resized(_ card: Card, _ original: CGRect, to point: CGPoint) -> CGRect {
+        card.kind == .image ? CardGeometry.resizedKeepingAspect(original, bottomRight: point)
+            : CardGeometry.resized(original, bottomRight: point)
     }
 
     override func rightMouseDown(with event: NSEvent) {
@@ -408,19 +489,69 @@ final class BoardCanvasView: NSView {
     override func menu(for event: NSEvent) -> NSMenu? {
         let p = canvasPoint(event)
         let menu = NSMenu()
-        if let hit = CardGeometry.topmost(at: p, in: items) {
-            menu.addItem(withTitle: "Bearbeiten", action: #selector(editSelectedMenu(_:)), keyEquivalent: "")
-                .representedObject = hit
+        if let hit = CardGeometry.topmost(at: p, in: items), let card = cards[hit] {
+            switch card.kind {
+            case .text:
+                menu.addItem(withTitle: "Bearbeiten", action: #selector(editSelectedMenu(_:)), keyEquivalent: "")
+                    .representedObject = hit
+            case .link:
+                menu.addItem(withTitle: "Im Browser öffnen", action: #selector(openLinkMenu(_:)), keyEquivalent: "")
+                    .representedObject = hit
+                menu.addItem(withTitle: "Titel bearbeiten", action: #selector(editSelectedMenu(_:)), keyEquivalent: "")
+                    .representedObject = hit
+                menu.addItem(withTitle: "Adresse bearbeiten …", action: #selector(editAddressMenu(_:)), keyEquivalent: "")
+                    .representedObject = hit
+            case .image:
+                // S-017: Fehlt die Datei, ist „Im Finder zeigen“ ausgegraut.
+                let item = menu.addItem(withTitle: "Im Finder zeigen", action: #selector(revealImageMenu(_:)), keyEquivalent: "")
+                item.representedObject = hit
+                menu.autoenablesItems = false
+                item.isEnabled = model?.images.exists(card.imageFile) ?? false
+            }
             menu.addItem(.separator())
             menu.addItem(withTitle: "Löschen", action: #selector(delete(_:)), keyEquivalent: "")
         } else {
-            let item = menu.addItem(withTitle: "Neue Textkarte", action: #selector(newTextCardHere(_:)), keyEquivalent: "")
-            item.representedObject = NSValue(point: p)
+            let value = NSValue(point: p)
+            menu.addItem(withTitle: "Neue Textkarte", action: #selector(newTextCardHere(_:)), keyEquivalent: "")
+                .representedObject = value
+            menu.addItem(withTitle: "Neuer Link …", action: #selector(newLinkHere(_:)), keyEquivalent: "")
+                .representedObject = value
+            menu.addItem(withTitle: "Bild hinzufügen …", action: #selector(addImageHere(_:)), keyEquivalent: "")
+                .representedObject = value
+            let paste = menu.addItem(withTitle: "Einsetzen", action: #selector(pasteHere(_:)), keyEquivalent: "")
+            paste.representedObject = value
+            menu.autoenablesItems = false
+            paste.isEnabled = canInsert(from: .general)
             menu.addItem(.separator())
             menu.addItem(withTitle: "Alles zeigen", action: #selector(zoomToFitMenu(_:)), keyEquivalent: "")
         }
         for item in menu.items { item.target = self }
         return menu
+    }
+
+    @objc private func openLinkMenu(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { openLink(id) }
+    }
+
+    @objc private func editAddressMenu(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { editLinkAddress(id) }
+    }
+
+    @objc private func revealImageMenu(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { revealImage(id) }
+    }
+
+    @objc private func newLinkHere(_ sender: NSMenuItem) {
+        model?.linkSheet = LinkSheetRequest(point: (sender.representedObject as? NSValue)?.pointValue)
+    }
+
+    @objc private func addImageHere(_ sender: NSMenuItem) {
+        chooseImages(at: (sender.representedObject as? NSValue)?.pointValue)
+    }
+
+    @objc private func pasteHere(_ sender: NSMenuItem) {
+        guard let p = (sender.representedObject as? NSValue)?.pointValue else { return }
+        Task { _ = await insertContents(of: .general, at: p) }
     }
 
     @objc private func editSelectedMenu(_ sender: NSMenuItem) {
@@ -533,6 +664,12 @@ final class BoardCanvasView: NSView {
         for id in selection {
             guard let c = cards[id] else { continue }
             // Erst begrenzen, dann CGRect bauen: CGRect macht aus negativer Breite eine positive.
+            if c.kind == .image {
+                let ratio = c.height / max(c.width, 1)
+                let w = c.width + (dw != 0 ? dw : dh / ratio)
+                setRect(of: c, to: CardGeometry.resizedKeepingAspect(rect(of: c), bottomRight: CGPoint(x: c.x + w, y: c.y)))
+                continue
+            }
             let size = CardGeometry.clampedSize(width: c.width + dw, height: c.height + dh)
             setRect(of: c, to: CGRect(origin: CGPoint(x: c.x, y: c.y), size: size))
         }
@@ -559,17 +696,19 @@ final class BoardCanvasView: NSView {
         for id in old.subtracting(selection) { layers[id]?.isSelected = false }
         for id in selection.subtracting(old) { layers[id]?.isSelected = true }
         CATransaction.commit()
+        MenuState.shared.update(selectedLink: selectedLink != nil)
     }
 
     // MARK: Bearbeiten (S-009)
 
     func beginEditing(_ id: UUID) {
-        guard let card = cards[id], card.kind == .text else { return }
+        // S-009 Text bearbeiten, S-019 Titel einer Linkkarte bearbeiten. Bilder haben keinen Text.
+        guard let card = cards[id], card.kind != .image else { return }
         if editingID != nil { endEditing() }
         selection = [id]
         editingID = id
         layers[id]?.isEditing = true
-        let editor = CardEditor(text: card.text) { [weak self] text in self?.textChanged(text) } onEnd: { [weak self] in
+        let editor = CardEditor(text: card.kind == .link ? card.linkTitle : card.text) { [weak self] text in self?.textChanged(text) } onEnd: { [weak self] in
             self?.endEditing()
         }
         self.editor = editor
@@ -586,7 +725,7 @@ final class BoardCanvasView: NSView {
         editor?.removeFromSuperview()
         layers[id]?.isEditing = false
         if let card = cards[id] {
-            if CardGeometry.isEmptyText(card.text) {
+            if card.kind == .text, CardGeometry.isEmptyText(card.text) {
                 // S-008: Eine leere Karte verschwindet beim Verlassen wieder.
                 card.modelContext?.delete(card)
                 removeLayer(id)
@@ -602,8 +741,14 @@ final class BoardCanvasView: NSView {
     /// Text übernehmen; wächst der Text über die Karte hinaus, wächst die Karte mit.
     private func textChanged(_ text: String) {
         guard let id = editingID, let card = cards[id] else { return }
-        card.text = text
         card.modifiedAt = .now
+        if card.kind == .link {
+            card.linkTitle = text
+            refresh(card)
+            model?.scheduleSave()
+            return
+        }
+        card.text = text
         let needed = CardEditor.height(for: text, width: card.width) + 2 * CardLayer.textInset.height
         if needed > card.height { card.height = needed }
         refresh(card)
@@ -620,9 +765,9 @@ final class BoardCanvasView: NSView {
     // MARK: VoiceOver
 
     /// VoiceOver-Elemente werden erst gebaut, wenn VoiceOver danach fragt.
-    private var accessibilityCache: [NSAccessibilityElement]?
+    var accessibilityCache: [NSAccessibilityElement]?
 
-    private func updateAccessibility() {
+    func updateAccessibility() {
         accessibilityCache = nil
         if let board {
             setAccessibilityLabel("Board \(board.name), \(cards.count) Karten")
@@ -637,11 +782,29 @@ final class BoardCanvasView: NSView {
         let elements: [NSAccessibilityElement] = sorted.map { card in
             let element = NSAccessibilityElement()
             let id = card.uid
-            element.setAccessibilityCustomActions([
-                NSAccessibilityCustomAction(name: "Bearbeiten") { [weak self] in
+            var actions: [NSAccessibilityCustomAction] = []
+            switch card.kind {
+            case .text:
+                actions.append(NSAccessibilityCustomAction(name: "Bearbeiten") { [weak self] in
                     MainActor.assumeIsolated { self?.beginEditing(id) }
                     return true
-                },
+                })
+            case .link:
+                actions.append(NSAccessibilityCustomAction(name: "Im Browser öffnen") { [weak self] in
+                    MainActor.assumeIsolated { self?.openLink(id) }
+                    return true
+                })
+                actions.append(NSAccessibilityCustomAction(name: "Titel bearbeiten") { [weak self] in
+                    MainActor.assumeIsolated { self?.beginEditing(id) }
+                    return true
+                })
+            case .image:
+                actions.append(NSAccessibilityCustomAction(name: "Im Finder zeigen") { [weak self] in
+                    MainActor.assumeIsolated { self?.revealImage(id) }
+                    return true
+                })
+            }
+            element.setAccessibilityCustomActions(actions + [
                 NSAccessibilityCustomAction(name: "Löschen") { [weak self] in
                     MainActor.assumeIsolated {
                         self?.select([id])
@@ -651,7 +814,7 @@ final class BoardCanvasView: NSView {
                 },
             ])
             element.setAccessibilityRole(.staticText)
-            element.setAccessibilityLabel("Textkarte: \(card.text)")
+            element.setAccessibilityLabel(accessibilityLabel(of: card))
             element.setAccessibilityParent(self)
             element.setAccessibilityFrameInParentSpace(viewport.viewRect(fromCanvas: rect(of: card), viewSize: bounds.size))
             return element
@@ -660,7 +823,19 @@ final class BoardCanvasView: NSView {
         return elements
     }
 
-    private func announce(_ text: String) {
+    private func accessibilityLabel(of card: Card) -> String {
+        switch card.kind {
+        case .text:
+            return "Textkarte: \(card.text)"
+        case .link:
+            return "Link: \(LinkAddress.displayTitle(title: card.linkTitle, address: card.linkURL)), \(LinkAddress.domain(of: card.linkURL))"
+        case .image:
+            if layers[card.uid]?.content == .image(missing: true) { return "Bildkarte, Bild fehlt" }
+            return card.text.isEmpty ? "Bildkarte" : "Bildkarte, \(card.text)"
+        }
+    }
+
+    func announce(_ text: String) {
         NSAccessibility.post(element: self, notification: .announcementRequested,
                              userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
     }
@@ -668,6 +843,10 @@ final class BoardCanvasView: NSView {
     // MARK: Für Selbsttest und Messung
 
     var cardCount: Int { cards.count }
+    func card(_ id: UUID) -> Card? { cards[id] }
+    func isImageMissing(_ id: UUID) -> Bool { layers[id]?.content == .image(missing: true) }
+    func loadedImageStep(_ id: UUID) -> Int { layers[id]?.loadedStep ?? 0 }
+    var imagesLoading: Int { _loader?.pending ?? 0 }
     /// Karten im sichtbaren Bereich, deren Text nicht gezeichnet würde (muss 0 sein).
     var visibleCardsWithoutText: Int {
         let visible = viewport.visibleCanvasRect(viewSize: bounds.size)

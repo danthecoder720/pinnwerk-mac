@@ -123,10 +123,16 @@ enum SnapshotPage: String, CaseIterable {
     case boardLeer = "board-leer"
     case sidebar = "sidebar"
     case loeschenDialog = "loeschen-dialog"
+    case boardBilder = "board-bilder"
+    case bildAusgewaehlt = "bild-ausgewaehlt"
+    case linkDialog = "link-dialog"
+    case linkDialogFehler = "link-dialog-fehler"
+    case hinweis = "hinweis"
 
     func prepare(_ model: AppModel) {
         let boards = model.boards()
         let main = boards.first { $0.name == SeedData.mainBoardName }
+        let media = boards.first { $0.name == SeedData.mediaBoardName }
         model.selectedBoard = main?.uid
         let canvas = model.canvas
         let firstCard = main?.cards.sorted { $0.zIndex < $1.zIndex }.first { $0.text.hasPrefix(SeedData.focusCardPrefix) }
@@ -145,6 +151,22 @@ enum SnapshotPage: String, CaseIterable {
             model.renamingBoard = boards.first { $0.name == "Küche" }?.uid
         case .loeschenDialog:
             model.askToDelete(main?.uid)
+        case .boardBilder:
+            model.selectedBoard = media?.uid
+        case .bildAusgewaehlt:
+            model.selectedBoard = media?.uid
+            if let card = media?.cards.first(where: { $0.kind == .image && $0.text.hasPrefix("Holzhaus") }) {
+                model.canvas?.select([card.uid])
+            }
+        case .linkDialog:
+            model.selectedBoard = media?.uid
+            model.linkSheet = LinkSheetRequest(address: "https://www.beispiel-holz.de/terrassendielen")
+        case .linkDialogFehler:
+            model.selectedBoard = media?.uid
+            model.linkSheet = LinkSheetRequest(address: "ftp://alt.example.org", title: "Altes Archiv")
+        case .hinweis:
+            model.selectedBoard = media?.uid
+            model.notice = "Diese Datei ist kein unterstütztes Bild."
         }
     }
 
@@ -154,6 +176,8 @@ enum SnapshotPage: String, CaseIterable {
         model.canvas?.select([])
         model.renamingBoard = nil
         model.boardToDelete = nil
+        model.linkSheet = nil
+        model.notice = nil
         if self == .boardZoom25, let canvas = model.canvas, let board = canvas.board {
             canvas.setViewport(Viewport(centerX: SeedData.mainCenter.x, centerY: SeedData.mainCenter.y, zoom: 1))
             _ = board

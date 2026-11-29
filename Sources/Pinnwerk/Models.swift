@@ -16,6 +16,13 @@ final class AppModel {
     var boardToDelete: UUID?
     /// Zoomstufe der Fläche in Prozent, für die Symbolleiste.
     var zoomPercent = 100
+    /// Offenes Sheet „Neuer Link“ / „Link bearbeiten“ (S-018, S-019).
+    var linkSheet: LinkSheetRequest?
+    /// Kurzer Hinweis unten auf der Fläche, z. B. „Diese Datei ist kein unterstütztes Bild.“
+    var notice: String?
+
+    /// Der Bilder-Ordner neben der Datenbank (S-015).
+    @ObservationIgnored let images = ImageStore(directory: Store.imagesURL)
 
     @ObservationIgnored weak var canvas: BoardCanvasView?
     @ObservationIgnored private lazy var saver = Debouncer(delay: .milliseconds(500)) { [weak self] in self?.saveNow() }
@@ -126,7 +133,69 @@ final class AppModel {
 final class MenuState: ObservableObject {
     static let shared = MenuState()
     @Published private(set) var hasBoard = false
+    /// Genau eine Linkkarte ist ausgewählt (für „Im Browser öffnen“ ⌘O).
+    @Published private(set) var selectedLink = false
     func update(hasBoard: Bool) { if self.hasBoard != hasBoard { self.hasBoard = hasBoard } }
+    func update(selectedLink: Bool) { if self.selectedLink != selectedLink { self.selectedLink = selectedLink } }
+}
+
+/// Was das Link-Sheet zeigt: einen neuen Link (an `point` oder in der Mitte) oder eine
+/// bestehende Linkkarte (`editing`).
+struct LinkSheetRequest: Identifiable {
+    let id = UUID()
+    var editing: UUID?
+    var address = ""
+    var title = ""
+    var point: CGPoint?
+
+    init(editing: UUID? = nil, address: String = "", title: String = "", point: CGPoint? = nil) {
+        self.editing = editing
+        self.address = address
+        self.title = title
+        self.point = point
+    }
+}
+
+extension AppModel {
+    func showNotice(_ text: String) {
+        notice = text
+        if let canvas { canvas.announce(text) }
+    }
+
+    /// Sheet „Neuer Link“: übernimmt die Adresse aus der Zwischenablage, wenn dort eine liegt.
+    func askForNewLink() {
+        guard canvas?.board != nil else { return }
+        let clip = NSPasteboard.general.string(forType: .string).flatMap { LinkAddress.strict($0) }
+        linkSheet = LinkSheetRequest(address: clip?.absoluteString ?? "")
+    }
+
+    /// Ergebnis des Link-Sheets übernehmen.
+    func finishLinkSheet(_ request: LinkSheetRequest, url: URL, title: String) {
+        if let id = request.editing {
+            canvas?.updateLink(id, url: url, title: title)
+        } else if let point = request.point {
+            canvas?.createLinkCard(url: url, title: title, at: CGPoint(x: point.x - 20, y: point.y - 18))
+        } else {
+            canvas?.createLinkCard(url: url, title: title)
+        }
+        linkSheet = nil
+    }
+
+    /// Bilder, auf die keine Karte mehr zeigt (gelöschte Karten und Boards), kommen beim
+    /// Start in den Papierkorb des Macs. Von dort lassen sie sich zurückholen.
+    /// Läuft nur, wenn die Datenbank sicher gelesen wurde.
+    func moveUnusedImagesToTrash() {
+        guard let cards = try? container.mainContext.fetch(FetchDescriptor<Card>()) else { return }
+        let referenced = Set(cards.map(\.imageFile).filter { !$0.isEmpty })
+        for url in images.orphans(referenced: referenced) {
+            // Testläufe in /tmp räumen direkt weg, damit der Papierkorb nicht mit Testbildern volläuft.
+            if Store.isOverridden {
+                try? FileManager.default.removeItem(at: url)
+            } else {
+                try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
+            }
+        }
+    }
 }
 
 extension BoardCanvasView {

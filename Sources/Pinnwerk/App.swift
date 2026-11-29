@@ -29,7 +29,7 @@ struct PinnwerkApp: App {
         .modelContainer(model.container)
         .defaultSize(width: 1100, height: 720)
         .windowToolbarStyle(.unified)
-        .commands { PinnwerkCommands(model: model, hasBoard: menu.hasBoard) }
+        .commands { PinnwerkCommands(model: model, hasBoard: menu.hasBoard, selectedLink: menu.selectedLink) }
     }
 }
 
@@ -67,6 +67,13 @@ enum Store {
         let dir = URL.applicationSupportDirectory.appending(path: "Pinnwerk", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appending(path: "Pinnwerk.store")
+    }
+
+    /// Bilder liegen neben der Datenbank: im App-Ordner unter `Images/`,
+    /// bei einer Testdatenbank in `<datei>-Images`, damit Tests sich nicht in die Quere kommen.
+    static var imagesURL: URL {
+        if isOverridden { return URL(fileURLWithPath: url.path + "-Images", isDirectory: true) }
+        return url.deletingLastPathComponent().appending(path: "Images", directoryHint: .isDirectory)
     }
 
     static func makeContainer() -> ModelContainer {

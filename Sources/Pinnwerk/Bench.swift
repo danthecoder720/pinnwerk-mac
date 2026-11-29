@@ -3,7 +3,7 @@ import QuartzCore
 import SwiftData
 import PinnwerkKit
 
-/// S-014: Messlauf mit 500 Karten auf einer Testdatenbank in /tmp.
+/// S-014, S-017: Messlauf mit 500 Karten (davon 100 Bilder) auf einer Testdatenbank in /tmp.
 ///   APP_STORE=/tmp/Pinnwerk-bench.store Pinnwerk --bench     (tools/bench.sh)
 /// Misst die Öffnungszeit des Boards und den Bildtakt beim Verschieben und Zoomen.
 /// Jedes Bild wird vom Bildschirmtakt (CADisplayLink) ausgelöst; gemessen werden der
@@ -22,8 +22,12 @@ enum Bench {
         }
         Task {
             try? await Task.sleep(for: .seconds(1))
-            let board = makeBoard(in: model.container.mainContext)
-            print("BENCH Board mit \(board.cards.count) Karten angelegt")
+            let setup = CACurrentMediaTime()
+            let board = makeBoard(in: model.container.mainContext, images: model.images)
+            let imageCount = board.cards.filter { $0.kind == .image }.count
+            print(String(format: "BENCH Board mit %d Karten angelegt, davon %d Bilder (1600 × 1200) in %.1f s importiert",
+                         board.cards.count, imageCount, CACurrentMediaTime() - setup))
+            print(String(format: "BENCH Speicher vor dem Öffnen: %.0f MB", memoryMB()))
 
             // Öffnen: vom Auswählen bis die Ebenen gebaut und an den Bildschirm übergeben sind.
             let t0 = CACurrentMediaTime()
@@ -78,6 +82,19 @@ enum Bench {
             }
             report("zoomen 10–200 %", zoom)
 
+            // Bilder: Wie lange, bis alle sichtbaren Bilder bei 10 % geladen sind, und wie viel Speicher.
+            canvas.setViewport(Viewport(centerX: 3000, centerY: 1500, zoom: 0.1))
+            let tLoad = CACurrentMediaTime()
+            try? await Task.sleep(for: .milliseconds(300))
+            while canvas.imagesLoading > 0 { try? await Task.sleep(for: .milliseconds(10)) }
+            print(String(format: "BENCH alle %d Bilder bei 10 %% geladen nach %.2f s (Ruhepause 0,18 s eingerechnet), Speicher %.0f MB",
+                         imageCount, CACurrentMediaTime() - tLoad, memoryMB()))
+            canvas.setViewport(Viewport(centerX: 3000, centerY: 1500, zoom: 1))
+            try? await Task.sleep(for: .milliseconds(300))
+            while canvas.imagesLoading > 0 { try? await Task.sleep(for: .milliseconds(10)) }
+            try? await Task.sleep(for: .milliseconds(300))
+            print(String(format: "BENCH bei 100 %% (nur Bilder in Sichtweite geladen): Speicher %.0f MB", memoryMB()))
+
             // Bildschirmfoto für docs/PERFORMANCE.md und die Snapshot-Seite board-500.
             if let dir = ProcessInfo.processInfo.environment["APP_SNAPSHOT"], !dir.isEmpty {
                 try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -93,15 +110,42 @@ enum Bench {
         }
     }
 
-    private static func makeBoard(in context: ModelContext) -> Board {
+    /// Arbeitsspeicher der App (wie in der Aktivitätsanzeige, „Speicher“), in MB.
+    static func memoryMB() -> Double {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        return result == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : 0
+    }
+
+    /// 500 Karten, jede fünfte ein Foto (100 eigene Bilddateien, wie aus dem Finder gezogen).
+    private static func makeBoard(in context: ModelContext, images: ImageStore) -> Board {
         let board = Board(name: "500 Karten", sortIndex: 1000)
         context.insert(board)
+        let tmp = URL(fileURLWithPath: "/tmp/Pinnwerk-bench-images", isDirectory: true)
+        try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
         let texts = ["Einkauf", "Hütte am See reservieren, Anzahlung bis Freitag überweisen",
                      "Idee: Regal aus alten Weinkisten bauen. Maße notieren, Holz schleifen, ölen.",
                      "Termin", "Zitat aus dem Buch\nSeite 214", "Notiz 🙂"]
         for i in 0..<500 {
             let card = Card(kind: .text, x: Double(i % 25) * 240, y: Double(i / 25) * 150, width: 220, height: 120)
             card.text = "\(texts[i % texts.count]) · \(i + 1)"
+            if i % 5 == 2 {
+                let file = tmp.appending(path: "Foto \(i).jpg")
+                if TestImages.write(to: file, width: 1600, height: 1200, hue: Double(i % 37) / 37),
+                   let item = try? images.importFile(at: file) {
+                    card.kind = .image
+                    card.imageFile = item.fileName
+                    card.text = "Foto \(i).jpg"
+                    card.width = 160
+                    card.height = 120
+                }
+            }
             card.zIndex = i
             context.insert(card)
             card.board = board

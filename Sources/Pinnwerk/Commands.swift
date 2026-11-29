@@ -1,13 +1,14 @@
 import SwiftUI
 import PinnwerkKit
 
-/// Die Menüleiste (UX 4). Phase 5: Ablage, Karte, Darstellung. Bearbeiten-Befehle
-/// (Ausschneiden, Kopieren, Einsetzen, Duplizieren, Widerrufen) folgen in Phase 7.
+/// Die Menüleiste (UX 4). Ablage, Karte, Darstellung. „Einsetzen“ im Menü Bearbeiten geht
+/// über die Fläche (paste:). Ausschneiden, Kopieren, Duplizieren, Widerrufen folgen in Phase 7.
 /// Kein Menükürzel auf ⌫, ⌘⌫, ↩ oder Pfeilen: Die würden auch in Textfeldern auslösen.
 /// Diese Tasten verarbeiten Fläche und Seitenleiste selbst.
 struct PinnwerkCommands: Commands {
     let model: AppModel
     let hasBoard: Bool
+    let selectedLink: Bool
 
     var body: some Commands {
         SidebarCommands()
@@ -23,6 +24,12 @@ struct PinnwerkCommands: Commands {
             Button("Neue Textkarte") { model.canvas?.createTextCardInCenter() }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(!hasBoard)
+            Button("Neuer Link …") { model.askForNewLink() }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(!hasBoard)
+            Button("Bild hinzufügen …") { model.canvas?.chooseImages() }
+                .keyboardShortcut("b", modifiers: [.command, .shift])
+                .disabled(!hasBoard)
             Divider()
             Button("Bearbeiten") {
                 if let canvas = model.canvas, canvas.selection.count == 1, let id = canvas.selection.first {
@@ -30,6 +37,11 @@ struct PinnwerkCommands: Commands {
                 }
             }
             .disabled(!hasBoard)
+            Button("Im Browser öffnen") {
+                if let canvas = model.canvas, let id = canvas.selectedLink { canvas.openLink(id) }
+            }
+            .keyboardShortcut("o")
+            .disabled(!selectedLink)
         }
         CommandGroup(before: .sidebar) {
             Button("Vergrößern") { model.canvas?.zoomStep(up: true) }
