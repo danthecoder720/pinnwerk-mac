@@ -36,8 +36,9 @@ im `UX:`-Block der jeweiligen Story in `docs/STORIES.md`.
 | Bearbeiten | Rand in Akzentfarbe, Textcursor, Karte leicht angehoben (stärkerer Schatten) | Cursor und Schatten |
 | Tastaturfokus | Systemfokusring | Systemstandard |
 
-Langer Text wird unten mit einem weichen Ausblenden abgeschnitten. Im Modus
-Bearbeiten scrollt der ganze Text in der Karte.
+Langer Text wird unten mit „…“ abgeschnitten (geändert in Phase 5: ein weiches
+Ausblenden kostete bei 500 Karten spürbar Leistung und sah beim Zoomen unruhig aus).
+Im Modus Bearbeiten scrollt der ganze Text in der Karte.
 
 ## 3. Maus, Trackpad, Tastatur auf der Fläche
 
@@ -106,3 +107,15 @@ Hinweis: Im deutschen macOS heißt ⌘V „Einsetzen“. Deshalb gibt es kein Me
 - VoiceOver: Die Fläche heißt „Board Reiseideen, 23 Karten“. Jede Karte ist ein eigenes Element mit den Aktionen Bearbeiten, Löschen und (bei Links) Im Browser öffnen. Eine bewegte Karte meldet ihre Position nicht dauernd, nur am Ende „Bewegt“.
 - Erhöhter Kontrast: Kartenränder werden kräftiger, das Punktraster dunkler.
 - Mindestschriftgröße 11 pt. Kartentext 13 pt bei 100 %, er wird mit der Fläche gezoomt.
+
+## 8. Abweichungen im Stand nach Phase 5
+
+- **⌘⌫ und ↩ sind keine Menükürzel.** Ein Menükürzel greift auch, während man in
+  einem Textfeld tippt. Darum löscht ⌘⌫ ein Board nur, wenn die Seitenleiste den
+  Fokus hat, und ↩ beginnt das Bearbeiten nur auf der Fläche. Im Menü stehen
+  „Board löschen …“ und „Bearbeiten“ ohne Kürzel.
+- **Kommt in Phase 6:** die Knöpfe und Menübefehle „Neuer Link …“ und
+  „Bild hinzufügen …“, „Im Browser öffnen“, „Einsetzen“.
+- **Kommt in Phase 7:** Auswahlrahmen, ⌥-Pfeiltasten zur nächsten Karte,
+  „Alles auswählen“, Widerrufen, Kopieren.
+- **Kommt in Phase 6/7:** Sicherung exportieren und importieren.

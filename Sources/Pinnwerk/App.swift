@@ -9,12 +9,14 @@ import PinnwerkKit
 //   APP_SNAPSHOT=<ordner> Pinnwerk  PNG jeder Snapshot-Seite in Hell und Dunkel speichern, dann beenden
 //   APP_SEED=1 Pinnwerk             leere /tmp-Datenbank mit Beispieldaten füllen (tools/snap.sh)
 //   Pinnwerk --selftest             Selbsttest auf einer /tmp-Datenbank, Ende mit 0 oder 1 (tools/selftest.sh)
+//   Pinnwerk --bench                500-Karten-Messung auf einer /tmp-Datenbank (tools/bench.sh)
 //   APP_GRID=1 Pinnwerk             4-pt-Raster und Layout-Proben über das Fenster legen
 
 @main
 struct PinnwerkApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel(container: Store.makeContainer())
+    @ObservedObject private var menu = MenuState.shared
 
     var body: some Scene {
         Window("Pinnwerk", id: "main") {
@@ -27,13 +29,7 @@ struct PinnwerkApp: App {
         .modelContainer(model.container)
         .defaultSize(width: 1100, height: 720)
         .windowToolbarStyle(.unified)
-        .commands {
-            SidebarCommands()
-            CommandGroup(replacing: .newItem) {
-                Button("Neues Board") { model.addBoard() }
-                    .keyboardShortcut("n")
-            }
-        }
+        .commands { PinnwerkCommands(model: model, hasBoard: menu.hasBoard) }
     }
 }
 
@@ -48,6 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Das Ergebnis des Selbsttests wird nach normalem Beenden zum Exit-Code.
     func applicationWillTerminate(_ notification: Notification) {
+        // S-013: alles sichern, bevor die App endet.
+        AppModel.current?.flushSave()
         if SelfTest.requested { exit(SelfTest.exitCode) }
     }
 }

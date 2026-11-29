@@ -1,6 +1,7 @@
 import AppKit
 import IOKit.pwr_mgt
 import SwiftUI
+import PinnwerkKit
 
 /// Screenshot mode for agents.
 ///   APP_STORE=/tmp/test.store APP_SNAPSHOT=/tmp/shots ~/Applications/Pinnwerk.app/Contents/MacOS/Pinnwerk
@@ -12,6 +13,8 @@ enum Snapshot {
     static func runIfRequested(model: AppModel) {
         let env = ProcessInfo.processInfo.environment
         guard let dir = env["APP_SNAPSHOT"], !dir.isEmpty else { return }
+        // Der Messlauf macht sein eigenes Foto (Bench.swift).
+        guard !Bench.requested else { return }
         // Snapshots never run against the real database.
         guard Store.isOverridden else {
             print("SNAPSHOT refused: set APP_STORE to a file in /tmp")
@@ -34,7 +37,15 @@ enum Snapshot {
                 for page in SnapshotPage.allCases where only?.contains(page.rawValue) ?? true {
                     page.prepare(model)
                     try? await Task.sleep(for: .seconds(0.8))
-                    capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
+                    // Ein Dialog ist ein eigenes Fenster: dann ihn fotografieren.
+                    let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
+                    if let main, main.attachedSheet != nil {
+                        captureRegion(of: main, to: "\(dir)/\(page.rawValue)-\(mode).png")
+                    } else {
+                        capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
+                    }
+                    page.reset(model)
+                    try? await Task.sleep(for: .seconds(0.4))
                 }
             }
             print("SNAPSHOT done \(dir)")
@@ -44,12 +55,29 @@ enum Snapshot {
         }
     }
 
+    /// Fotografiert den Bildschirmbereich des Fensters, damit ein Dialog darüber mit drauf ist.
+    /// Das Fenster ist dabei vorn; nur sein eigener Bereich wird aufgenommen.
+    static func captureRegion(of window: NSWindow, to path: String) {
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+        guard let screen = window.screen ?? NSScreen.main else { return }
+        let f = window.frame
+        let top = screen.frame.maxY - f.maxY
+        try? FileManager.default.removeItem(atPath: path)
+        let shot = Process()
+        shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        shot.arguments = ["-x", "-R", "\(Int(f.minX)),\(Int(top)),\(Int(f.width)),\(Int(f.height))", path]
+        try? shot.run()
+        shot.waitUntilExit()
+        print(FileManager.default.fileExists(atPath: path) ? "SNAPSHOT \(path)" : "SNAPSHOT fehlgeschlagen \(path)")
+    }
+
     /// Captures the real window with screencapture, so glass, sidebars, and
     /// materials look exactly as on screen. That needs Screen Recording
     /// permission for the app that started this one (your terminal, or Claude).
     /// Without it, falls back to drawing the view hierarchy, which leaves
     /// sidebars and glass blank.
-    private static func capture(to path: String, window: NSWindow? = nil) {
+    static func capture(to path: String, window: NSWindow? = nil) {
         // Another app can hide this one while snapshots run (computer use hides
         // apps it does not control). Hidden windows cannot be captured.
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }
@@ -88,14 +116,47 @@ enum Snapshot {
 
 /// Die Seiten, die Snapshot-Läufe fotografieren (Namen wie unter „Screens:“ in docs/STORIES.md).
 enum SnapshotPage: String, CaseIterable {
-    case board = "board"
+    case boardKarten = "board-karten"
+    case karteAusgewaehlt = "karte-ausgewaehlt"
+    case karteBearbeiten = "karte-bearbeiten"
+    case boardZoom25 = "board-zoom-25"
     case boardLeer = "board-leer"
+    case sidebar = "sidebar"
+    case loeschenDialog = "loeschen-dialog"
 
     func prepare(_ model: AppModel) {
         let boards = model.boards()
+        let main = boards.first { $0.name == SeedData.mainBoardName }
+        model.selectedBoard = main?.uid
+        let canvas = model.canvas
+        let firstCard = main?.cards.sorted { $0.zIndex < $1.zIndex }.first { $0.text.hasPrefix(SeedData.focusCardPrefix) }
         switch self {
-        case .board: model.selectedBoard = boards.first?.uid
-        case .boardLeer: model.selectedBoard = boards.first { $0.name == SeedData.emptyBoardName }?.uid
+        case .boardKarten:
+            break
+        case .karteAusgewaehlt:
+            if let card = firstCard { canvas?.select([card.uid]) }
+        case .karteBearbeiten:
+            if let card = firstCard { canvas?.beginEditing(card.uid) }
+        case .boardZoom25:
+            if let canvas { canvas.setViewport(Viewport(centerX: canvas.viewport.centerX, centerY: canvas.viewport.centerY, zoom: 0.25)) }
+        case .boardLeer:
+            model.selectedBoard = boards.first { $0.name == SeedData.emptyBoardName }?.uid
+        case .sidebar:
+            model.renamingBoard = boards.first { $0.name == "Küche" }?.uid
+        case .loeschenDialog:
+            model.askToDelete(main?.uid)
+        }
+    }
+
+    /// Zustand zurücksetzen, ohne etwas zu speichern, das der Nutzer nicht getan hat.
+    func reset(_ model: AppModel) {
+        model.canvas?.endEditing()
+        model.canvas?.select([])
+        model.renamingBoard = nil
+        model.boardToDelete = nil
+        if self == .boardZoom25, let canvas = model.canvas, let board = canvas.board {
+            canvas.setViewport(Viewport(centerX: SeedData.mainCenter.x, centerY: SeedData.mainCenter.y, zoom: 1))
+            _ = board
         }
     }
 }

@@ -26,7 +26,7 @@ UX:
 - States: ohne Boards „Noch keine Boards“ mit Knopf „Neues Board“; leeres Board mit Hinweis und Knopf „Neue Textkarte“
 - Words: „Neues Board“, Hilfetext [+] „Ein neues Board anlegen (⌘N)“, „„Neues Board“ widerrufen“
 - Access: VoiceOver „Neues Board, Taste“; danach liegt der Fokus im Namensfeld
-Status: doing
+Status: done
 
 ### S-002 Board umbenennen
 Als Nutzer benenne ich ein Board per Doppelklick, ↩ oder Kontextmenü „Umbenennen“ um.
@@ -41,7 +41,7 @@ UX:
 - States: leerer Name → der alte Name bleibt, ohne Fehlermeldung; lange Namen werden gekürzt, der volle Name steht im Hilfetext
 - Words: „Umbenennen“, „„Umbenennen“ widerrufen“
 - Access: VoiceOver liest „Boardname, Textfeld“
-Status: todo
+Status: done
 
 ### S-003 Board löschen mit Rückfrage
 Als Nutzer lösche ich ein Board per ⌘⌫ oder Kontextmenü und bestätige das in einem Dialog.
@@ -57,7 +57,7 @@ UX:
 - States: Board ohne Karten: Text ohne Kartenzahl
 - Words: Titel „„Reiseideen“ löschen?“, Text „Das Board und seine 23 Karten werden endgültig gelöscht. Das kann nicht widerrufen werden.“, Knöpfe „Löschen“ (rot) und „Abbrechen“ (Standard)
 - Access: ↩ und Esc wählen beide „Abbrechen“; „Löschen“ nur per Klick oder ⌘⌫ im Dialog
-Status: doing
+Status: done
 
 ### S-004 Board-Reihenfolge ändern
 Als Nutzer ziehe ich Boards in der Seitenleiste an eine neue Position.
@@ -70,7 +70,7 @@ UX:
 - Surface: direkt in der Seitenleiste
 - Words: „„Reihenfolge ändern“ widerrufen“
 - Access: VoiceOver-Aktionen „Nach oben“ und „Nach unten“ am Board
-Status: todo
+Status: done
 
 ### S-005 Fläche verschieben
 Als Nutzer verschiebe ich die Fläche mit zwei Fingern auf dem Trackpad, mit dem Mausrad oder mit gedrückter Leertaste und Ziehen.
@@ -84,7 +84,7 @@ UX:
 - Surface: Fläche
 - States: Zeiger wird beim Halten der Leertaste zur offenen Hand, beim Ziehen zur geschlossenen
 - Access: ohne Maus ⌥⌘-Pfeiltasten verschieben um eine halbe Fensterbreite
-Status: todo
+Status: done
 
 ### S-006 Fläche zoomen
 Als Nutzer zoome ich mit Zwei-Finger-Pinch, mit ⌘+ / ⌘− oder mit ⌘0 (zurück auf 100 %).
@@ -100,7 +100,7 @@ UX:
 - States: an den Grenzen 10 % / 400 % ist der passende Befehl ausgegraut
 - Words: „100 %“, „Vergrößern“, „Verkleinern“, „Originalgröße“, „Alles zeigen“; Hilfetext „Zoomstufe ändern“
 - Access: VoiceOver „Zoomstufe, 100 Prozent“; „Bewegung reduzieren“ schaltet die Zoom-Animation ab
-Status: todo
+Status: done
 
 ### S-007 Ausschnitt wird je Board gespeichert
 Als Nutzer finde ich jedes Board nach einem Wechsel oder Neustart genau so vor, wie ich es verlassen habe.
@@ -112,7 +112,7 @@ UX:
 - Flow: nichts zu tun: Board wechseln oder App beenden → Ausschnitt bleibt
 - Surface: keine eigene
 - States: ein neues Board startet bei 100 % mit dem Punkt (0, 0) in der Mitte
-Status: todo
+Status: done
 
 ### S-008 Textkarte anlegen
 Als Nutzer lege ich mit Doppelklick auf eine freie Stelle oder mit ⇧⌘N (in der Mitte des sichtbaren Bereichs) eine Textkarte an.
@@ -128,7 +128,7 @@ UX:
 - States: eine leere Karte verschwindet beim Verlassen, ohne Spur im Widerrufen-Menü
 - Words: „Neue Textkarte“, Hilfetext „Eine Textkarte anlegen (⇧⌘N)“, „„Neue Textkarte“ widerrufen“
 - Access: VoiceOver „Textkarte, leer, wird bearbeitet“
-Status: todo
+Status: done
 
 ### S-009 Textkarte bearbeiten
 Als Nutzer bearbeite ich den Text einer Karte per Doppelklick oder ↩.
@@ -144,7 +144,7 @@ UX:
 - States: langer Text wird beim Anzeigen unten ausgeblendet, beim Bearbeiten scrollt er
 - Words: „Bearbeiten“, „„Text bearbeiten“ widerrufen“
 - Access: Im Modus Bearbeiten gelten die normalen Textkürzel (⌘A wählt nur den Text aus)
-Status: todo
+Status: done
 
 ### S-010 Karte bewegen
 Als Nutzer ziehe ich eine Karte mit der Maus an eine neue Position oder bewege sie mit den Pfeiltasten (mit ⇧ in 10er-Schritten).
@@ -159,7 +159,7 @@ UX:
 - States: Zeiger beim Ziehen als Hand; leichte Hebung (Schatten) während des Ziehens
 - Words: „„Bewegen“ widerrufen“
 - Access: VoiceOver meldet am Ende „Bewegt“
-Status: todo
+Status: done
 
 ### S-011 Kartengröße ändern
 Als Nutzer ändere ich die Größe einer Karte über einen Griff in der unteren rechten Ecke.
@@ -174,7 +174,7 @@ UX:
 - States: ab der Mindestgröße bleibt die Karte stehen, ohne zu springen
 - Words: „„Größe ändern“ widerrufen“; Hilfetext am Griff „Größe ändern“
 - Access: ⌥⇧-Pfeiltasten ändern die Größe ohne Maus
-Status: todo
+Status: done
 
 ### S-012 Karte löschen
 Als Nutzer lösche ich ausgewählte Karten mit ⌫ oder über das Kontextmenü „Löschen“.
@@ -187,7 +187,7 @@ UX:
 - Surface: keine Rückfrage, weil man es widerrufen kann
 - Words: „Löschen“, „„Löschen“ widerrufen“
 - Access: VoiceOver-Aktion „Löschen“ an jeder Karte
-Status: todo
+Status: done
 
 ### S-013 Automatisch speichern
 Als Nutzer speichere ich nie von Hand, alles bleibt erhalten.
@@ -200,7 +200,7 @@ UX:
 - Flow: keiner, Pinnwerk speichert von selbst
 - Surface: keine. Es gibt weder einen Speichern-Befehl noch einen Punkt für „ungesichert“.
 - States: falls das Speichern fehlschlägt, Hinweis „Änderungen konnten nicht gesichert werden. Pinnwerk versucht es erneut.“ und eine Warnmeldung beim Beenden
-Status: todo
+Status: done
 
 ### S-014 500 Karten bleiben flüssig
 Als Nutzer arbeite ich auch auf einem vollen Board ohne Ruckeln.
@@ -213,7 +213,7 @@ Acceptance:
 UX:
 - Surface: keine eigene; die Messung läuft als Selbsttest
 - States: Text und Bilder bleiben bei 10 % lesbar oder als ruhige Fläche; es gibt kein Aufblitzen beim Laden
-Status: todo
+Status: done
 
 ---
 
