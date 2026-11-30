@@ -200,3 +200,26 @@ Abweichungen und Regeln:
   Größe ändern macht sie nur breiter oder schmaler.
 - **Klicks**: Knopf spielt oder hält an, Balken springt, der Rest der Karte wählt aus und zieht wie
   bisher. Doppelklick und Return spielen statt zu bearbeiten; der Titel ändert sich über das Kontextmenü.
+
+### Planen (Stand nach Phase 11)
+
+- **Werkzeugleiste**: „Aufgaben“ (Häkchenliste, Salbei) nach „Notiz“, „Farbe“ (Palette, Lavendel) am Ende.
+  Der Trennstrich steht jetzt nach „Aufgaben“.
+- **Aufgabenliste** (240 breit, Höhe folgt den Aufgaben, je Zeile 28 pt): links ein Kreis, erledigt
+  gefüllt in der Akzentfarbe (bei farbigen Listen in deren Farbe) mit weißem Häkchen und durchgestrichenem,
+  grauem Text. Rechts die Fälligkeit klein und grau: „Heute 17:00“, „Morgen 09:00“, „Gestern“,
+  „Fr., 4. Dez.“; überfällig rot mit Warnsymbol und rotem Kreis. Erledigte zeigen kein Datum.
+- **Bearbeiten** einer Liste: Die Kreise bleiben stehen, der Text daneben ist eine Zeile pro Aufgabe,
+  Return beginnt die nächste. Größe ändern macht sie nur breiter (mindestens 160).
+- **Farbkarte** (180 × 180): Farbfläche oben, darunter Name halbfett und der Wert klein in festen Ziffern.
+  Ohne Namen steht der Wert als Titel da. Doppelklick bearbeitet den Namen.
+- **Informationsbereich** rechts (⌥⌘I, Knopf ganz rechts in der Symbolleiste, „Darstellung ▸
+  Informationen einblenden“): ein Inspector im Stil der Einstellungen (gruppiertes Formular). Oben „Art“,
+  dann je nach Karte „Aufgaben“ (Häkchen, „Fällig“ mit Datum und Uhrzeit, „Erinnern“, darunter
+  „2 von 5 erledigt“) oder „Farbwert“ (Farbwähler, „Wert“, Format HEX/RGB/HSL, „Aufnehmen“, „Kopieren“),
+  dann „Farbe“ (Punkte) und „Position fixieren“. Ohne Auswahl „Keine Karte ausgewählt“.
+- **Fläche** endet an ihrem Rand: Karten scheinen nicht mehr unscharf unter Seitenleiste und
+  Informationsbereich durch.
+- **Mitteilung** zur Fälligkeit: Titel ist die Aufgabe, darunter „Board „…““. Klick öffnet das Board und
+  wählt die Liste aus. Ohne Erlaubnis einmal der Hinweis „Mitteilungen für Pinnwerk sind aus. Erlaube sie
+  in den Systemeinstellungen unter Mitteilungen.“

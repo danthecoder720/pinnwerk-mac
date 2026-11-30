@@ -14,6 +14,7 @@ struct PinnwerkCommands: Commands {
     let canGoUp: Bool
     let arrowMode: Bool
     let drawMode: Bool
+    let inspectorOpen: Bool
 
     var body: some Commands {
         SidebarCommands()
@@ -54,6 +55,12 @@ struct PinnwerkCommands: Commands {
                 .disabled(!hasBoard)
             Button("Neuer Link …") { model.askForNewLink() }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(!hasBoard)
+            Button("Neue Aufgabenliste") { model.canvas?.use(.tasks) }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .disabled(!hasBoard)
+            Button("Neue Farbkarte") { model.canvas?.use(.swatch) }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
                 .disabled(!hasBoard)
             Button("Bild hinzufügen …") { model.canvas?.chooseImages() }
                 .keyboardShortcut("b", modifiers: [.command, .shift])
@@ -131,6 +138,9 @@ struct PinnwerkCommands: Commands {
                 .disabled(!canGoUp)
             Button("Fach „Unsortiert“") { model.inboxOpen.toggle() }
                 .keyboardShortcut("u", modifiers: [.command, .shift])
+                .disabled(!hasBoard)
+            Button(inspectorOpen ? "Informationen ausblenden" : "Informationen einblenden") { model.inspectorOpen.toggle() }
+                .keyboardShortcut("i", modifiers: [.command, .option])
                 .disabled(!hasBoard)
             Divider()
             Button("Vollbild") { NSApp.keyWindow?.toggleFullScreen(nil) }

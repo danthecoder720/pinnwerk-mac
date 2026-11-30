@@ -14,8 +14,10 @@ Cloud-Zwang. Funktionen solcher Apps dürfen vorkommen, ihr Design nicht.
 
 ## Daten (SwiftData, versioniertes Schema ab Version 1)
 - **Board**: id, name, sortIndex, createdAt, viewportX, viewportY, zoom
-- **Card**: id, board, kind (text | image | link), x, y, width, height, zIndex,
-  text, linkURL, linkTitle, imageFile, createdAt, modifiedAt
+- **Card**: id, board, kind (text | image | link, später board, shortcut, column, arrow, stroke,
+  audio, tasks, swatch), x, y, width, height, zIndex, text, linkURL, linkTitle, imageFile,
+  createdAt, modifiedAt; seit Schema 6 (Phase 11) auch `items` (Aufgaben als JSON mit Häkchen,
+  Fälligkeit, Erinnern), `swatch` (#RRGGBB) und `swatchFormat`
 - **Bilddateien**: als Kopie in `~/Library/Application Support/Pinnwerk/Images/`,
   die Datenbank speichert nur den Dateinamen
 - **Sicherung**: eine Datei `.pinnwerk-backup` (Apple Archive mit `boards.json` +
@@ -28,6 +30,7 @@ Daten lokal, funktioniert offline, kein Konto. Einziger Netzwerkzugriff: die
 **Linkvorschau** (Titel und Bild der einen Adresse, die man gerade hinzufügt, über
 LinkPresentation von Apple; nie beim Öffnen eines Boards). Links öffnen sich im Standardbrowser.
 Audiodateien spielt Pinnwerk selbst ab; Spotify-Karten steuern die Spotify-App über Apple Events.
+Erinnerungen an fällige Aufgaben kommen als Mitteilung von macOS (lokal geplant, kein Netzwerk).
 Läuft nur auf diesem Mac: „Sign to Run Locally“, Installation nach `~/Applications`.
 Bundle-ID `com.danielhengst.pinnwerk`.
 

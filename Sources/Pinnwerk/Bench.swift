@@ -163,6 +163,20 @@ enum Bench {
                 card.duration = 200
                 card.imageFile = cards.last(where: { $0.kind == .image })?.imageFile ?? ""
                 card.height = 84
+            } else if i % 20 == 11 {
+                // Phase 11: 25 Aufgabenlisten mit fünf Aufgaben, eine davon überfällig.
+                card.kind = .tasks
+                card.items = TaskList.encode((0..<5).map {
+                    TaskItem(text: "Aufgabe \($0 + 1)", done: $0 == 0, due: $0 == 1 ? Date.now.addingTimeInterval(-3600) : nil, remind: false)
+                })
+                card.height = TaskLayout.height(count: 5)
+            } else if i % 20 == 13 {
+                // und 25 Farbkarten.
+                card.kind = .swatch
+                card.swatch = SwatchColor(h: Double(i % 360), s: 0.6, l: 0.5).hex
+                card.text = "Farbe \(i)"
+                card.width = SwatchLayout.size.width
+                card.height = SwatchLayout.size.height
             }
             // Phase 10: jede dritte Textkarte ist ein Notizzettel.
             if card.kind == .text && i % 3 == 0 { card.color = CardColor.allCases[i % CardColor.allCases.count].rawValue }

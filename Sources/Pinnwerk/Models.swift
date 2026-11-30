@@ -30,6 +30,18 @@ final class AppModel {
     }
     /// Werkzeug „Stift“ ist an: Ziehen zeichnet oder radiert (S-044, S-045).
     var drawMode = false
+    /// Phase 11: Informationsbereich rechts (⌥⌘I), die ausgewählten Karten für ihn und die
+    /// Farbe der zuletzt angelegten Farbkarte.
+    var inspectorOpen: Bool = Store.isOverridden ? false : UserDefaults.standard.bool(forKey: "inspectorOpen") {
+        didSet {
+            if !Store.isOverridden { UserDefaults.standard.set(inspectorOpen, forKey: "inspectorOpen") }
+            MenuState.shared.update(inspectorOpen: inspectorOpen)
+        }
+    }
+    var selectedCards: [UUID] = []
+    var lastSwatch: String = Store.isOverridden ? SwatchLayout.defaultHex : UserDefaults.standard.string(forKey: "lastSwatch") ?? SwatchLayout.defaultHex {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(lastSwatch, forKey: "lastSwatch") } }
+    }
     /// Gewählter Stift oder Radierer, über Neustarts gemerkt (nicht in Testläufen).
     var drawTool: DrawTool = Store.isOverridden ? .fineliner : DrawTool(rawValue: UserDefaults.standard.string(forKey: "drawTool") ?? "") ?? .fineliner {
         didSet { if !Store.isOverridden { UserDefaults.standard.set(drawTool.rawValue, forKey: "drawTool") } }
@@ -82,6 +94,7 @@ final class AppModel {
     init(container: ModelContainer) {
         self.container = container
         Self.current = self
+        MenuState.shared.update(inspectorOpen: inspectorOpen)
         player.onNotice = { [weak self] text in self?.showNotice(text) }
         player.onSpotifyInfo = { [weak self] id, artist, duration in
             guard let self, let card = CardHistory.card(id, in: self.container.mainContext) else { return }
@@ -103,6 +116,29 @@ final class AppModel {
     /// Nach jeder Änderung: speichert 0,5 s nach der letzten Änderung.
     func scheduleSave() { saver.schedule() }
 
+    /// Mitteilungen zu fälligen Aufgaben (S-051). Testläufe planen nur zum Schein.
+    @ObservationIgnored lazy var reminders: Reminders = {
+        let reminders = Reminders(center: Store.isOverridden ? RecordingReminderCenter() : SystemReminderCenter())
+        reminders.onDenied = { [weak self] in
+            self?.showNotice("Mitteilungen für Pinnwerk sind aus. Erlaube sie in den Systemeinstellungen unter Mitteilungen.")
+        }
+        return reminders
+    }()
+
+    func syncReminders() { reminders.sync(context) }
+
+    /// Karte, die nach dem Öffnen ihres Boards ausgewählt und gezeigt werden soll.
+    @ObservationIgnored var pendingReveal: UUID?
+
+    /// Board einer Karte öffnen und die Karte zeigen (Klick auf eine Erinnerung).
+    func revealCard(_ id: UUID) {
+        guard let card = CardHistory.card(id, in: context), let board = card.board else { return }
+        if card.inInbox { inboxOpen = true }
+        pendingReveal = id
+        if selectedBoard == board.uid { canvas?.applyPendingReveal() } else { selectedBoard = board.uid }
+        NSApp.activate()
+    }
+
     /// Sofort speichern, beim Beenden und beim Wechsel in eine andere App.
     func flushSave() {
         canvas?.endEditingForSave()
@@ -114,6 +150,7 @@ final class AppModel {
         do {
             try context.save()
             lastSaveError = nil
+            reminders.sync(context)
         } catch {
             lastSaveError = error.localizedDescription
             print("Speichern fehlgeschlagen: \(error)")
@@ -280,6 +317,8 @@ final class MenuState: ObservableObject {
     /// Werkzeug „Stift“ ist an (Häkchen bei „Zeichnen“).
     @Published private(set) var drawMode = false
     func update(drawMode: Bool) { if self.drawMode != drawMode { self.drawMode = drawMode } }
+    @Published private(set) var inspectorOpen = false
+    func update(inspectorOpen: Bool) { if self.inspectorOpen != inspectorOpen { self.inspectorOpen = inspectorOpen } }
 }
 
 /// Was das Link-Sheet zeigt: einen neuen Link (an `point` oder in der Mitte) oder eine

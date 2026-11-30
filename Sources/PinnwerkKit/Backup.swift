@@ -16,7 +16,7 @@ public enum Backup {
     public static let fileExtension = "pinnwerk-backup"
     public static let formatName = "pinnwerk-backup"
     /// Steigt, wenn sich der Aufbau von boards.json ändert. Ältere Versionen bleiben lesbar.
-    public static let formatVersion = 5
+    public static let formatVersion = 6
     static let manifestName = "boards.json"
     static let imagesFolder = "Images"
     static let audioFolder = "Audio"

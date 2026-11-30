@@ -134,3 +134,17 @@ Umgesetzt: Werkzeug „Stift“ (⇧⌘D) mit Stiftleiste: Fineliner, Marker, Le
 (Tasten 1–4), Farbe je Stift. Striche lassen sich wie Karten auswählen, bewegen, strecken,
 färben, kopieren und löschen. Offen: Teile von Strichen radieren, Formerkennung, Druckstärke
 eines Grafiktabletts, Pfeile mit Beschriftung oder Bogen.
+
+## Stand nach Phase 10c
+
+Umgesetzt: Linkvorschau (Titel und Bild) automatisch beim Hinzufügen, Audiokarten mit eigener
+Wiedergabe, Spotify-Karten, die die Spotify-App steuern. Offen: eingebettete Player, Videos.
+
+## Stand nach Phase 11
+
+Umgesetzt: Aufgabenliste (Werkzeug „Aufgaben“, ⇧⌘C) mit Abhaken auf der Fläche, Fälligkeit mit
+Uhrzeit und Erinnerung als Mitteilung von macOS (Erlaubnis erst beim ersten Datum, Klick öffnet das
+Board); Farbkarte (Werkzeug „Farbe“, ⇧⌘R) mit Farbwähler, Wert in HEX/RGB/HSL, Pipette und
+Kopieren; Informationsbereich rechts (⌥⌘I) für Farbe, Fixieren, Fälligkeit und Farbwert.
+Offen: wiederkehrende Aufgaben, Unteraufgaben, Aufgaben mehrerer Listen in einer Übersicht,
+Farbpaletten aus einem Bild erzeugen, Erinnerung zu einem anderen Zeitpunkt als der Fälligkeit.

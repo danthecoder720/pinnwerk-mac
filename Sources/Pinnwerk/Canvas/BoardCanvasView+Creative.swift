@@ -217,7 +217,7 @@ extension BoardCanvasView {
         selection.filter { id in
             if arrows[id] != nil { return true }
             guard let kind = cards[id]?.kind else { return false }
-            return [.text, .link, .column, .stroke].contains(kind)
+            return [.text, .link, .column, .stroke, .audio, .tasks].contains(kind)
         }
     }
 
@@ -315,6 +315,8 @@ extension BoardCanvasView {
         case .arrow: "Pfeil"
         case .stroke: "Strich"
         case .audio: card.text.isEmpty ? "Audio" : card.text
+        case .tasks: TaskList.decode(card.items).first?.text ?? "Aufgaben"
+        case .swatch: card.text.isEmpty ? card.swatch : card.text
         }
         let first = raw.split(separator: "\n").first.map(String.init) ?? ""
         let trimmed = first.trimmingCharacters(in: .whitespaces)

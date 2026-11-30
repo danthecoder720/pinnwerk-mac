@@ -111,6 +111,21 @@ Sekunde), nur diese eine. Gemessen wurde zweimal: Im ersten Lauf hing beim Versc
 1,2 s, der Hauptthread der App brauchte dabei höchstens 17 ms (also ein Hänger außerhalb der
 App); der zweite Lauf hatte überall 60 Bilder/s.
 
+## Planen (Phase 11)
+
+Schema 6. Von den 500 Karten sind jetzt außerdem 25 Aufgabenlisten mit je fünf Aufgaben (eine
+überfällig) und 25 Farbkarten; dazu wie bisher 160 Pfeile und 100 Striche:
+
+| Messung | Wert |
+| --- | --- |
+| Verschieben 50 % und 10 % (alle sichtbar), Zoomen 10–200 % | je 60 Bilder/s, 0 Bilder über 33 ms |
+| Hauptthread je Bild (Mittel) | 0,2–0,9 ms |
+| Board öffnen | 200 ms (Flächenaufbau 85 ms) |
+| Speicher bei 100 % | 189 MB (nach dem Laden aller 50 Bilder bei 10 %: 225 MB) |
+
+Aufgabenliste und Farbkarte zeichnen wie Textkarten einmal in ihre Ebene und nur in Sichtweite.
+Erinnerungen werden nach dem Speichern abgeglichen, nicht beim Zeichnen. Gemessen wurde einmal.
+
 ## So wird gemessen
 
 ```bash

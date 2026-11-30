@@ -144,6 +144,9 @@ enum SnapshotPage: String, CaseIterable {
     case zeichnen = "zeichnen"
     case strichAusgewaehlt = "strich-ausgewaehlt"
     case medien = "medien"
+    case planen = "planen"
+    case farbkarte = "farbkarte"
+    case aufgabenBearbeiten = "aufgaben-bearbeiten"
 
     func prepare(_ model: AppModel) {
         let boards = model.boards()
@@ -243,6 +246,21 @@ enum SnapshotPage: String, CaseIterable {
             default:
                 break
             }
+        case .planen, .farbkarte, .aufgabenBearbeiten:
+            // S-050 bis S-053: Aufgabenlisten, Farbkarten, Informationsbereich rechts.
+            let planning = boards.first { $0.name == SeedData.planningBoardName }
+            model.selectedBoard = planning?.uid
+            canvas?.show(planning)
+            let live = planning?.cards.filter { !$0.isDeleted } ?? []
+            let target = self == .farbkarte
+                ? live.first { $0.kind == .swatch && $0.text == SeedData.swatchName }
+                : live.filter { $0.kind == .tasks }.min { $0.x < $1.x }
+            if let target { canvas?.select([target.uid]) }
+            model.inspectorOpen = self != .aufgabenBearbeiten
+            // Neben der Werkzeugleiste: links die Listen, bei der Farbkarte die Palette.
+            canvas?.setViewport(self != .farbkarte ? Viewport(centerX: 250, centerY: 250, zoom: 0.9) : Viewport(centerX: 790, centerY: 280, zoom: 1))
+            focus(canvas)
+            if self == .aufgabenBearbeiten, let target { canvas?.beginEditing(target.uid) }
         case .medien:
             // S-047 bis S-049: Linkvorschau, Audiokarte (spielt, 40 %) und Spotify-Karte.
             // Der Zustand „spielt“ ist nur vorgegeben, es erklingt nichts.
@@ -289,6 +307,7 @@ enum SnapshotPage: String, CaseIterable {
         model.importRequest = nil
         model.importPhase = nil
         model.inboxOpen = false
+        model.inspectorOpen = false
         model.player.inject(nil)
         if model.arrowMode { model.canvas?.setArrowMode(false) }
         if model.drawMode { model.canvas?.setDrawMode(false) }

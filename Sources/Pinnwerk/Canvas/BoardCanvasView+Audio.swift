@@ -67,8 +67,10 @@ extension BoardCanvasView {
         Task { [weak self] in
             let preview = await fetch(url)
             guard let self else { return }
-            self.loadingPreviews.remove(id)
+            // „Lädt“ endet erst, wenn Titel und Bild übernommen sind.
             await self.applyPreview(preview, to: id, address: address, manual: manual)
+            self.loadingPreviews.remove(id)
+            if let card = self.cards[id] { self.refreshLayer(card) }
         }
     }
 

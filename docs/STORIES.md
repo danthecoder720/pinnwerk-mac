@@ -547,7 +547,7 @@ Status: done
 ## M6 Kreativ (Phase 10)
 
 Wunsch vom 29.11.2026: mehr Farbe und Kreativität, Boards wie auf dem Beispielbild des
-Nutzers. Phase 10a: Notizzettel, Farben, Pfeile, farbige Boards. Phase 10b: Stifte (S-044 – S-046). Phase 10c: Vorschau und Audio (S-047 – S-049).
+Nutzers. Phase 10a: Notizzettel, Farben, Pfeile, farbige Boards. Phase 10b: Stifte (S-044 – S-046). Phase 10c: Vorschau und Audio (S-047 – S-049). Phase 11: Planen (S-050 – S-053).
 
 ### S-039 Notizzettel
 Als Nutzer lege ich einen farbigen Notizzettel auf die Fläche und schreibe gleich darauf.
@@ -735,6 +735,73 @@ UX:
 Abweichung: Pinnwerk spielt Spotify nicht selbst ab. Das erlaubt Spotify nur in seinem eigenen Player.
 Status: done
 
+## Planen (Phase 11)
+
+Aus dem Funktionsabgleich: Aufgabenliste mit Fälligkeit und Erinnerung, Farbkarte mit Pipette,
+dazu der Informationsbereich rechts, der seit Phase 9 für Farben und Fälligkeiten vorgesehen ist.
+
+### S-050 Aufgabenliste
+Als Nutzer lege ich eine Aufgabenliste an, schreibe eine Aufgabe pro Zeile und hake sie direkt auf der Fläche ab.
+Screens: planen, aufgaben-bearbeiten
+Depends: S-008, S-031
+Acceptance:
+- [self] Werkzeug „Aufgaben“ (oder ⇧⌘C, „Karte ▸ Neue Aufgabenliste“) legt eine Liste an, gleich im Bearbeiten. Jede Zeile ist eine Aufgabe; Return beginnt die nächste.
+- [self] Klick auf den Kreis hakt ab oder wieder auf, ein Schritt „Aufgabe erledigt“ bzw. „Aufgabe offen“. Erledigte sind durchgestrichen und grau.
+- [self] Beim Bearbeiten bleiben Häkchen und Fälligkeit an ihrer Aufgabe, auch wenn Zeilen dazukommen. Leere Zeilen fallen weg; eine leere Liste verschwindet.
+- [self] Die Höhe folgt der Zahl der Aufgaben; Größe ändern macht sie nur breiter.
+- [unit] Aufgaben gehen durch Kopieren, Widerrufen und Sicherung; Schema 6 öffnet Schema 5 ohne Verlust.
+UX:
+- Flow: „Aufgaben“ anklicken, ziehen oder ⇧⌘C → Liste im Bearbeiten → Zeilen tippen → Klick daneben oder Esc → Kreis anklicken hakt ab → ⌘Z widerruft
+- Surface: Karte auf der Fläche (Abhaken inline); Details im Informationsbereich
+- Words: „Aufgaben“ (Werkzeug), „Neue Aufgabenliste“, „Aufgabe erledigt“, „Aufgabe offen“
+- Access: VoiceOver „Aufgabenliste, 2 von 5 erledigt“, Aktionen „Abhaken: Zelt“
+Status: done
+
+### S-051 Fälligkeit und Erinnerung
+Als Nutzer gebe ich einer Aufgabe ein Datum und werde zur Zeit von macOS erinnert.
+Screens: planen
+Depends: S-050, S-053
+Acceptance:
+- [self] Im Informationsbereich: „Fällig“ an schaltet ein Datum mit Uhrzeit ein (Start: morgen 9:00), „Erinnern“ ist dann an.
+- [snap] Auf der Karte steht rechts neben der Aufgabe „Heute 09:00“, „Morgen 09:00“, „Gestern“, „Mo., 1. Dez.“; überfällig rot mit Warnsymbol, erledigt ohne Datum.
+- [self] Erinnerungen werden als Mitteilung von macOS geplant: nur offene Aufgaben mit Datum in der Zukunft und „Erinnern“. Abhaken, Löschen oder Datum ändern plant sie neu.
+- [self] Erst beim ersten Datum fragt macOS um Erlaubnis. Ist sie aus, sagt ein Hinweis, wo man sie gibt.
+- [manual] Die Mitteilung erscheint zur Zeit; Klick darauf öffnet das Board mit der Liste.
+UX:
+- Flow: Liste auswählen → ⌥⌘I → bei einer Aufgabe „Fällig“ an → Datum wählen → Mitteilung kommt zur Zeit
+- Surface: Informationsbereich (Details der Auswahl, während man weiterarbeitet)
+- Words: „Fällig“, „Erinnern“, „Überfällig“, Hinweis „Mitteilungen für Pinnwerk sind aus. Erlaube sie in den Systemeinstellungen unter Mitteilungen.“
+Status: done
+
+### S-052 Farbkarte
+Als Nutzer lege ich eine Farbe als Karte ab, mit Namen und Farbwert in HEX, RGB oder HSL.
+Screens: farbkarte
+Depends: S-031, S-053
+Acceptance:
+- [self] Werkzeug „Farbe“ (oder ⇧⌘R, „Karte ▸ Neue Farbkarte“) legt eine Farbkarte an und öffnet den Informationsbereich.
+- [self] Im Informationsbereich: Farbwähler des Systems, Abschnitt „Farbwert“ mit Feld „Wert“ (nimmt #4A90D9, rgb(…), hsl(…)), Format HEX/RGB/HSL, „Aufnehmen“ (Pipette, auch aus Bildern auf dem Board) und „Kopieren“.
+- [self] Kontextmenü: „Farbe aufnehmen“, „Farbwert kopieren“, „Farbformat ▸ …“, „Titel bearbeiten“. Jede Änderung ist ein Schritt zum Widerrufen.
+- [unit] Umrechnen HEX ↔ RGB ↔ HSL, Einlesen der drei Schreibweisen.
+UX:
+- Flow: „Farbe“ → Karte und Informationsbereich erscheinen → Farbe wählen oder aufnehmen → Doppelklick gibt ihr einen Namen → ⌘Z widerruft
+- Surface: Karte; Einstellungen im Informationsbereich (Farbwähler ist ein Panel des Systems)
+- Words: „Farbe“, „Neue Farbkarte“, „Farbwert“, „Wert“, „Farbformat“, „Aufnehmen“, „Farbe aufnehmen“ (Kontextmenü), „Farbwert kopieren“, „Kopieren“
+- Access: VoiceOver „Farbkarte Himmel, #4A90D9“
+Status: done
+
+### S-053 Informationsbereich
+Als Nutzer blende ich rechts einen Bereich mit den Einstellungen der ausgewählten Karte ein.
+Screens: planen
+Depends: S-021
+Acceptance:
+- [self] ⌥⌘I, „Darstellung ▸ Informationen einblenden“ oder der Knopf rechts in der Symbolleiste blendet ihn ein und aus; der Zustand bleibt über Neustarts.
+- [snap] Ohne Auswahl: „Keine Karte ausgewählt“. Bei einer Karte: Art, Farbe, „Position fixieren“, dazu Aufgaben oder Farbwert. Bei mehreren: Zahl, Farbe, Fixieren.
+- [self] Änderungen im Informationsbereich sind Schritte zum Widerrufen; schnelle Änderungen hintereinander (Farbwähler) sind ein Schritt.
+UX:
+- Surface: Inspector (Details der Auswahl, während man weiterarbeitet)
+- Words: „Informationen“, „Keine Karte ausgewählt“, „Position fixieren“
+Status: done
+
 ---
 
 ## Abdeckung des Briefs
@@ -756,6 +823,7 @@ Status: done
 | Kreativ (Phase 10a) | S-039 – S-043 |
 | Stifte (Phase 10b) | S-044 – S-046 |
 | Vorschau und Audio (Phase 10c) | S-047 – S-049 |
+| Planen (Phase 11) | S-050 – S-053 |
 
 ## Testdaten (Seed)
 Die Snapshot-Seiten zeigen nur, was die Stories erlauben: Boards mit Namen,

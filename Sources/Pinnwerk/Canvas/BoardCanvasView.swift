@@ -73,6 +73,12 @@ final class BoardCanvasView: NSView {
     /// Linkvorschau (S-047): Karten, deren Vorschau gerade lädt, und wer sie holt. In Testläufen
     /// (APP_STORE gesetzt) gibt es kein Netzwerk; der Selbsttest setzt eine eigene Quelle.
     var loadingPreviews: Set<UUID> = []
+    /// Phase 11: Aufgaben, solange eine Liste bearbeitet wird; ein noch nicht eingetragener
+    /// Schritt aus dem Informationsbereich; die Pipette (der Selbsttest ersetzt sie).
+    var editingTasks: [TaskItem]?
+    var pendingChange: (id: UUID, name: String, before: [UUID: CardSnapshot?])?
+    lazy var changeCommitter = Debouncer(delay: .milliseconds(500)) { [weak self] in self?.commitPendingChange() }
+    var colorSampler: (@escaping @MainActor (SwatchColor?) -> Void) -> Void = { systemColorSampler($0) }
     var previewFetcher: @MainActor (URL) async -> LinkPreview? = { url in
         Store.isOverridden ? nil : await LinkPreviewService.fetch(url)
     }
@@ -92,6 +98,8 @@ final class BoardCanvasView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
+        // Karten enden am Rand der Fläche und scheinen nicht unter Seitenleiste und Informationsbereich durch.
+        layer?.masksToBounds = true
         layerContentsRedrawPolicy = .never
         world.anchorPoint = .zero
         world.actions = ["transform": NSNull(), "sublayers": NSNull()]
@@ -163,6 +171,15 @@ final class BoardCanvasView: NSView {
         cullIfNeeded(force: true)
         CATransaction.commit()
         updateAccessibility()
+        if model?.pendingReveal != nil { DispatchQueue.main.async { [weak self] in self?.applyPendingReveal() } }
+    }
+
+    /// Die Karte aus `model.pendingReveal` auswählen und in den sichtbaren Bereich holen.
+    func applyPendingReveal() {
+        guard let id = model?.pendingReveal, cards[id] != nil else { return }
+        model?.pendingReveal = nil
+        selection = [id]
+        reveal([id])
     }
 
     /// Lädt die Karten neu, wenn sich das Datenmodell von außen geändert hat.
@@ -250,6 +267,8 @@ final class BoardCanvasView: NSView {
         case .text: .text(card.text)
         case .link: linkContent(of: card)
         case .audio: mediaContent(of: card) ?? .text(card.text)
+        case .tasks: tasksContent(of: card)
+        case .swatch: swatchContent(of: card)
         case .image: .image(missing: card.imageFile.isEmpty)
         case .board:
             target(of: card).map { .board(name: $0.name, count: BoardTree.cardCount(of: $0), symbol: BoardSymbol.resolved($0.symbol)) }
@@ -269,9 +288,9 @@ final class BoardCanvasView: NSView {
     /// Farbe der Karte: eigene Farbe, bei Board-Karten die des Boards (S-043).
     private func tint(of card: Card) -> CardColor? {
         switch card.kind {
-        case .text, .link, .column, .audio: CardColor.named(card.color)
+        case .text, .link, .column, .audio, .tasks: CardColor.named(card.color)
         case .board: target(of: card).map { CardColor.forBoard(raw: $0.color, id: $0.uid) }
-        case .image, .shortcut, .arrow, .stroke: nil
+        case .image, .shortcut, .arrow, .stroke, .swatch: nil
         }
     }
 
@@ -454,6 +473,12 @@ final class BoardCanvasView: NSView {
                 MainActor.assumeIsolated { self?.updateSelectionActive() }
             })
         }
+        // Ein noch offener Schritt aus dem Informationsbereich wird vor ⌘Z eingetragen.
+        for name in [NSNotification.Name.NSUndoManagerWillUndoChange, NSNotification.Name.NSUndoManagerWillRedoChange] {
+            keyObservers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.commitPendingChange() }
+            })
+        }
         updateSelectionActive()
     }
     private var keyObservers: [any NSObjectProtocol] = []
@@ -550,8 +575,9 @@ final class BoardCanvasView: NSView {
             openLink(hit)
             return
         }
-        // S-048, S-049: Knopf ▶︎/⏸ und Fortschrittsbalken.
-        if let hit, !event.modifierFlags.contains(.shift), handleMediaClick(on: hit, at: p, clickCount: event.clickCount) {
+        // S-048, S-049: Knopf ▶︎/⏸ und Fortschrittsbalken; S-050: Kreis einer Aufgabe.
+        if let hit, !event.modifierFlags.contains(.shift),
+           handleMediaClick(on: hit, at: p, clickCount: event.clickCount) || handleTaskClick(on: hit, at: p, clickCount: event.clickCount) {
             return
         }
         if event.clickCount == 2 {
@@ -709,6 +735,8 @@ final class BoardCanvasView: NSView {
     private func resized(_ card: Card, _ original: CGRect, to point: CGPoint) -> CGRect {
         switch card.kind {
         case .image: CardGeometry.resizedKeepingAspect(original, bottomRight: point)
+        case .tasks:
+            CGRect(x: original.minX, y: original.minY, width: max(160, point.x - original.minX), height: original.height)
         case _ where card.isPlayable:
             // Audio- und Spotify-Karten: nur breiter oder schmaler, die Höhe bleibt.
             CGRect(x: original.minX, y: original.minY, width: max(200, point.x - original.minX), height: original.height)
@@ -754,6 +782,24 @@ final class BoardCanvasView: NSView {
                     menu.addItem(withTitle: "Vorschau neu laden", action: #selector(reloadPreviewMenu(_:)), keyEquivalent: "")
                         .representedObject = hit
                 }
+            case .tasks:
+                menu.addItem(withTitle: "Bearbeiten", action: #selector(editSelectedMenu(_:)), keyEquivalent: "")
+                    .representedObject = hit
+            case .swatch:
+                menu.addItem(withTitle: "Titel bearbeiten", action: #selector(editSelectedMenu(_:)), keyEquivalent: "")
+                    .representedObject = hit
+                menu.addItem(withTitle: "Farbe aufnehmen", action: #selector(sampleColorMenu(_:)), keyEquivalent: "")
+                    .representedObject = hit
+                menu.addItem(withTitle: "Farbwert kopieren", action: #selector(copySwatchMenu(_:)), keyEquivalent: "")
+                    .representedObject = hit
+                let formats = NSMenu()
+                for format in SwatchFormat.allCases {
+                    let item = formats.addItem(withTitle: format.title, action: #selector(swatchFormatMenu(_:)), keyEquivalent: "")
+                    item.representedObject = [hit.uuidString, format.rawValue]
+                    item.state = SwatchFormat.named(card.swatchFormat) == format ? .on : .off
+                    item.target = self
+                }
+                menu.addItem(withTitle: "Farbformat", action: nil, keyEquivalent: "").submenu = formats
             case .audio:
                 addPlayItem(to: menu, hit)
                 menu.addItem(withTitle: "Titel bearbeiten", action: #selector(editSelectedMenu(_:)), keyEquivalent: "")
@@ -810,6 +856,8 @@ final class BoardCanvasView: NSView {
                 case .link: "Link …"
                 case .image: "Bild …"
                 case .audio: "Audio …"
+                case .tasks: "Aufgabenliste"
+                case .swatch: "Farbkarte"
                 }
                 let item = new.addItem(withTitle: title, action: #selector(newToolHere(_:)), keyEquivalent: "")
                 item.representedObject = [tool.rawValue, value] as [Any]
@@ -834,6 +882,19 @@ final class BoardCanvasView: NSView {
         let playing = model?.player.playingCard == id
         menu.addItem(withTitle: playing ? "Anhalten" : "Abspielen", action: #selector(playMenu(_:)), keyEquivalent: "")
             .representedObject = id
+    }
+
+    @objc private func sampleColorMenu(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { sampleColor(for: id) }
+    }
+
+    @objc private func copySwatchMenu(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { copySwatchValue(id) }
+    }
+
+    @objc private func swatchFormatMenu(_ sender: NSMenuItem) {
+        guard let pair = sender.representedObject as? [String], pair.count == 2, let id = UUID(uuidString: pair[0]) else { return }
+        setSwatchFormat(id, SwatchFormat.named(pair[1]))
     }
 
     @objc private func playMenu(_ sender: NSMenuItem) {
@@ -1050,6 +1111,11 @@ final class BoardCanvasView: NSView {
                 relayoutColumn(id)
                 continue
             }
+            if c.kind == .tasks {
+                // Die Höhe folgt den Aufgaben (S-050).
+                setRect(of: c, to: CGRect(x: c.x, y: c.y, width: max(160, c.width + dw), height: c.height))
+                continue
+            }
             // Erst begrenzen, dann CGRect bauen: CGRect macht aus negativer Breite eine positive.
             if c.kind == .image {
                 let ratio = c.height / max(c.width, 1)
@@ -1119,6 +1185,10 @@ final class BoardCanvasView: NSView {
             layers[id]?.isActive = selectionActive
             arrowLayers[id]?.isActive = selectionActive
         }
+        if let pending = pendingChange, !selection.contains(pending.id) { commitPendingChange() }
+        // Leserichtung: von oben nach unten, dann von links nach rechts.
+        let ordered = selection.compactMap { cards[$0] }.sorted { ($0.y, $0.x) < ($1.y, $1.x) }.map(\.uid)
+        if model?.selectedCards != ordered { model?.selectedCards = ordered }
         MenuState.shared.update(selectedLink: selectedLink != nil)
         MenuState.shared.update(hasSelection: !selection.isEmpty)
         MenuState.shared.update(selectionLocked: selectionLocked)
@@ -1157,15 +1227,18 @@ final class BoardCanvasView: NSView {
         if card.kind == .board { boardNameBefore = target(of: card)?.name }
         editingID = id
         layers[id]?.isEditing = true
+        if card.kind == .tasks { editingTasks = TaskList.decode(card.items) }
         let start = switch card.kind {
         case .link: card.linkTitle
         case .board: target(of: card)?.name ?? ""
+        case .tasks: TaskList.editorText(editingTasks ?? [])
         default: card.text
         }
         let editor = CardEditor(text: start, textColor: CardPalette.text(tint(of: card))) { [weak self] text in self?.textChanged(text) } onEnd: { [weak self] in
             self?.endEditing()
         }
         self.editor = editor
+        if card.kind == .tasks { editor.setLineHeight(TaskLayout.rowHeight) }
         addSubview(editor)
         layoutEditor()
         editor.focus()
@@ -1173,6 +1246,7 @@ final class BoardCanvasView: NSView {
     }
 
     func endEditing() {
+        commitPendingChange()
         guard let id = editingID else { return }
         editingID = nil
         let editor = self.editor
@@ -1181,6 +1255,13 @@ final class BoardCanvasView: NSView {
         layers[id]?.isEditing = false
         let before = editBefore ?? snapshot([id])
         editBefore = nil
+        if let tasks = editingTasks, let card = cards[id], card.kind == .tasks {
+            // Leere Zeilen fallen weg; Häkchen und Datum bleiben an ihrer Aufgabe (S-050).
+            let kept = TaskList.merged(tasks, lines: tasks.map(\.text), dropEmpty: true)
+            card.items = TaskList.encode(kept)
+            fitTaskList(card)
+        }
+        editingTasks = nil
         let wasNew = before[id] == .some(nil)
         let kind = cards[id]?.kind
         let isNote = kind == .text && cards[id]?.color.isEmpty == false
@@ -1189,6 +1270,9 @@ final class BoardCanvasView: NSView {
             let name = switch (wasNew, kind) {
             case (true, .board): "Neues Board"
             case (true, .column): "Neue Spalte"
+            case (true, .tasks): "Neue Aufgabenliste"
+            case (false, .tasks): "Aufgaben bearbeiten"
+            case (false, .swatch): "Titel bearbeiten"
             case (true, _): isNote ? "Neuer Notizzettel" : "Neue Textkarte"
             case (false, .link), (false, .column): "Titel bearbeiten"
             case (false, .board): "Umbenennen"
@@ -1199,7 +1283,7 @@ final class BoardCanvasView: NSView {
             columnBefore = nil
         }
         if let card = cards[id] {
-            if card.kind == .text, CardGeometry.isEmptyText(card.text) {
+            if (card.kind == .text && CardGeometry.isEmptyText(card.text)) || (card.kind == .tasks && TaskList.decode(card.items).isEmpty) {
                 // S-008: Eine leere Karte verschwindet beim Verlassen wieder.
                 card.modelContext?.delete(card)
                 removeLayer(id)
@@ -1234,8 +1318,20 @@ final class BoardCanvasView: NSView {
             model?.scheduleSave()
             return
         }
+        if card.kind == .tasks {
+            // Eine Aufgabe pro Zeile; die Karte wächst mit (S-050).
+            let lines = text.components(separatedBy: "\n")
+            editingTasks = TaskList.merged(editingTasks ?? [], lines: lines)
+            let height = TaskLayout.height(count: lines.count)
+            if card.height != height { card.height = height }
+            if let column = card.columnUID, isInColumn(card) { relayoutColumn(column) }
+            refresh(card)
+            layoutEditor()
+            model?.scheduleSave()
+            return
+        }
         card.text = text
-        if card.kind == .column || card.kind == .audio {
+        if card.kind == .column || card.kind == .audio || card.kind == .swatch {
             refresh(card)
             model?.scheduleSave()
             return
@@ -1257,6 +1353,15 @@ final class BoardCanvasView: NSView {
         var canvasRect = rect(of: card)
         if card.kind == .column { canvasRect.size.height = ColumnLayout.headerHeight }
         if card.kind == .board { canvasRect = CGRect(x: card.x, y: card.y + 36, width: card.width, height: max(card.height - 36, 40)) }
+        if card.kind == .tasks {
+            // Neben den Kreisen; die Zeilen stehen im Takt der Aufgaben.
+            let inset = TaskLayout.inset + TaskLayout.checkSize + 8 - CardLayer.textInset.width
+            let top = TaskLayout.inset - CardLayer.textInset.height - CardEditor.textShift(lineHeight: TaskLayout.rowHeight)
+            canvasRect = CGRect(x: card.x + inset, y: card.y + top, width: max(card.width - inset, 40), height: max(card.height - top, 40))
+        }
+        if card.kind == .swatch {
+            canvasRect = CGRect(x: card.x, y: card.y + card.height - SwatchLayout.textHeight, width: card.width, height: SwatchLayout.textHeight)
+        }
         let r = viewport.viewRect(fromCanvas: canvasRect, viewSize: bounds.size)
         editor.place(viewRect: r, canvasSize: canvasRect.size)
     }
@@ -1326,11 +1431,22 @@ final class BoardCanvasView: NSView {
                         return true
                     })
                 }
-            case .column:
+            case .column, .swatch:
                 actions.append(NSAccessibilityCustomAction(name: "Titel bearbeiten") { [weak self] in
                     MainActor.assumeIsolated { self?.beginEditing(id) }
                     return true
                 })
+            case .tasks:
+                actions.append(NSAccessibilityCustomAction(name: "Bearbeiten") { [weak self] in
+                    MainActor.assumeIsolated { self?.beginEditing(id) }
+                    return true
+                })
+                for (index, item) in TaskList.decode(card.items).enumerated().prefix(20) {
+                    actions.append(NSAccessibilityCustomAction(name: item.done ? "Wieder öffnen: \(item.text)" : "Abhaken: \(item.text)") { [weak self] in
+                        MainActor.assumeIsolated { self?.toggleTask(id, index: index) }
+                        return true
+                    })
+                }
             case .arrow, .stroke:
                 break
             }
@@ -1393,6 +1509,13 @@ final class BoardCanvasView: NSView {
             return arrowLabel(card)
         case .stroke:
             return strokeLabel(card)
+        case .tasks:
+            let items = TaskList.decode(card.items)
+            let overdue = items.filter { TaskList.isOverdue($0) }.count
+            return "Aufgabenliste, \(TaskList.summary(items))\(overdue > 0 ? ", \(overdue) überfällig" : "")"
+        case .swatch:
+            let value = SwatchColor(hex: card.swatch)?.text(SwatchFormat.named(card.swatchFormat)) ?? card.swatch
+            return card.text.isEmpty ? "Farbkarte \(value)" : "Farbkarte \(card.text), \(value)"
         }
     }
 
@@ -1404,6 +1527,16 @@ final class BoardCanvasView: NSView {
     // MARK: Für Selbsttest und Messung
 
     var cardCount: Int { cards.count }
+    var isEditingTasks: Bool { editingTasks != nil }
+    var hasPendingChange: Bool { pendingChange != nil }
+
+    /// Namen der VoiceOver-Aktionen einer Karte, so wie VoiceOver sie bekommt.
+    func accessibilityActionNames(of card: Card) -> [String] {
+        let label = accessibilityLabelText(of: card)
+        let element = (accessibilityChildren() ?? []).compactMap { $0 as? NSAccessibilityElement }
+            .first { $0.accessibilityLabel() == label }
+        return element?.accessibilityCustomActions()?.map(\.name) ?? []
+    }
     func card(_ id: UUID) -> Card? { cards[id] }
     func isImageMissing(_ id: UUID) -> Bool { layers[id]?.content == .image(missing: true) }
     func loadedImageStep(_ id: UUID) -> Int { layers[id]?.loadedStep ?? 0 }

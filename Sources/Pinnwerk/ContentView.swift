@@ -31,6 +31,7 @@ struct ContentView: View {
         .task {
             SeedData.insertIfRequested(into: model)
             model.moveUnusedImagesToTrash()
+            model.syncReminders()
             if model.selectedBoard == nil { model.selectedBoard = boards.first?.uid }
             SelfTest.runIfRequested(model: model)
             Bench.runIfRequested(model: model)
@@ -40,6 +41,7 @@ struct ContentView: View {
 
     @ViewBuilder
     private var detail: some View {
+        @Bindable var model = model
         if let board = boards.first(where: { $0.uid == model.selectedBoard }) {
             ZStack {
                 BoardCanvas(board: board)
@@ -65,6 +67,7 @@ struct ContentView: View {
             }
             .navigationTitle(board.name)
             .toolbar { BoardToolbar(board: board) }
+            .inspector(isPresented: $model.inspectorOpen) { InspectorView() }
         } else if boards.isEmpty {
             ContentUnavailableView {
                 Label("Noch keine Boards", systemImage: "square.on.square")
@@ -152,6 +155,15 @@ private struct BoardToolbar: ToolbarContent {
             }
             .help(model.inboxOpen ? "Das Fach „Unsortiert“ schließen (⇧⌘U)" : "Das Fach „Unsortiert“ öffnen: Karten ablegen, die noch keinen Platz haben (⇧⌘U)")
             .accessibilityLabel(count == 1 ? "Unsortiert, 1 Karte" : "Unsortiert, \(count) Karten")
+        }
+        ToolbarSpacer(.fixed)
+        ToolbarItem {
+            Button {
+                model.inspectorOpen.toggle()
+            } label: {
+                Label("Informationen", systemImage: "sidebar.right")
+            }
+            .help(model.inspectorOpen ? "Den Informationsbereich ausblenden (⌥⌘I)" : "Den Informationsbereich einblenden: Farbe, Fälligkeit und Farbwert der ausgewählten Karte (⌥⌘I)")
         }
     }
 }

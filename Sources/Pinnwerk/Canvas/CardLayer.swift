@@ -49,7 +49,7 @@ nonisolated final class CardLayer: CALayer {
     }
     var isEditing = false {
         didSet {
-            textLayer.isHidden = isEditing || content == .image(missing: false) || content.isStroke
+            updateTextVisibility()
             restyle()
         }
     }
@@ -89,11 +89,23 @@ nonisolated final class CardLayer: CALayer {
     /// Keine eingebauten Animationen: Die Karte folgt dem Zeiger ohne Verzögerung.
     override func action(forKey event: String) -> (any CAAction)? { nil }
 
+    /// Beim Bearbeiten liegt der Editor über dem Text. Aufgabenliste und Farbkarte zeigen
+    /// darunter weiter ihre Kreise bzw. ihre Farbe, nur ohne Text.
+    private func updateTextVisibility() {
+        let keepsShape: Bool = switch content { case .tasks, .swatch: true; default: false }
+        textLayer.isHidden = (isEditing && !keepsShape) || content == .image(missing: false) || content.isStroke
+        let hides = isEditing && keepsShape
+        if textLayer.hidesText != hides {
+            textLayer.hidesText = hides
+            textLayer.setNeedsDisplay()
+        }
+    }
+
     func setContent(_ content: CardContent) {
         guard content != self.content else { return }
         self.content = content
         textLayer.content = content
-        textLayer.isHidden = isEditing || content == .image(missing: false) || content.isStroke
+        updateTextVisibility()
         if content.isStroke, strokeLayer == nil {
             let layer = CAShapeLayer()
             layer.anchorPoint = .zero
@@ -143,6 +155,8 @@ nonisolated final class CardLayer: CALayer {
         if case .image = content { return bounds.insetBy(dx: 8, dy: 8) }
         if case .column = content { return CGRect(x: Self.textInset.width, y: 10, width: max(bounds.width - 2 * Self.textInset.width, 1), height: max(bounds.height - 20, 1)) }
         if case .media = content { return bounds }
+        if case .tasks = content { return bounds }
+        if case .swatch = content { return bounds }
         if case .linkPreview = content {
             let top = max(0, bounds.height - CardGeometry.linkPreviewTextHeight)
             return CGRect(x: Self.textInset.width, y: top + 10, width: max(bounds.width - 2 * Self.textInset.width, 1),
@@ -298,6 +312,7 @@ nonisolated final class CardTextLayer: CALayer {
     var content: CardContent = .text("")
     var appearance: NSAppearance?
     var tint: CardColor?
+    var hidesText = false
     /// Nur Karten in Sichtweite zeichnen ihren Text (S-014). Ausstehendes wird nachgeholt.
     var drawingEnabled = false {
         didSet { if drawingEnabled && !oldValue && pending { setNeedsDisplay() } }
@@ -323,6 +338,7 @@ nonisolated final class CardTextLayer: CALayer {
         content = other?.content ?? .text("")
         appearance = other?.appearance
         tint = other?.tint
+        hidesText = other?.hidesText ?? false
         super.init(layer: layer)
     }
 
@@ -360,6 +376,10 @@ nonisolated final class CardTextLayer: CALayer {
                 drawLink(title: title, domain: domain)
             case .media(let title, let subtitle, let time, let progress, let playing, let cover, let missing):
                 drawMedia(title: title, subtitle: subtitle, time: time, progress: progress, playing: playing, cover: cover, missing: missing)
+            case .tasks(let rows):
+                drawTasks(rows)
+            case .swatch(let r, let g, let b, let name, let value):
+                drawSwatch(NSColor(srgbRed: r, green: g, blue: b, alpha: 1), name: name, value: value)
             }
         }
         NSGraphicsContext.current = previous
@@ -448,6 +468,84 @@ nonisolated final class CardTextLayer: CALayer {
         }
     }
 
+    /// Aufgabenliste (S-050, S-051): Kreis, Text, rechts die Fälligkeit. Erledigte Aufgaben
+    /// haben einen gefüllten Kreis mit Häkchen und sind durchgestrichen.
+    private func drawTasks(_ rows: [TaskRow]) {
+        let shown = rows.isEmpty ? [TaskRow(text: "Aufgabe", done: false, due: "", overdue: false)] : rows
+        let layout = TaskLayout(width: bounds.width, count: shown.count)
+        let font = NSFont.systemFont(ofSize: CardLayer.fontSize)
+        let small = NSFont.systemFont(ofSize: 11)
+        let accent = tint.map(CardPalette.ink) ?? NSColor.controlAccentColor
+        for (i, row) in shown.enumerated() {
+            let check = layout.checks[i]
+            let circle = NSBezierPath(ovalIn: check.insetBy(dx: 0.75, dy: 0.75))
+            if row.done {
+                accent.setFill()
+                circle.fill()
+                let config = NSImage.SymbolConfiguration(pointSize: 9, weight: .bold).applying(.init(paletteColors: [.white]))
+                if let mark = NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil)?.withSymbolConfiguration(config) {
+                    let s = mark.size
+                    mark.draw(in: CGRect(x: check.midX - s.width / 2, y: check.midY - s.height / 2, width: s.width, height: s.height))
+                }
+            } else {
+                circle.lineWidth = 1.5
+                (row.overdue ? NSColor.systemRed : CardPalette.secondaryText(tint)).setStroke()
+                circle.stroke()
+            }
+            guard !hidesText else { continue }
+            let rowRect = layout.rows[i]
+            var right = rowRect.maxX
+            if !row.due.isEmpty {
+                let color: NSColor = row.overdue ? .systemRed : CardPalette.secondaryText(tint)
+                let due = NSAttributedString(string: row.due, attributes: [.font: small, .foregroundColor: color])
+                let size = due.size()
+                right -= size.width
+                due.draw(at: CGPoint(x: right, y: rowRect.midY - size.height / 2))
+                if row.overdue, let warn = symbol("exclamationmark.circle.fill", size: 10, color: .systemRed) {
+                    right -= warn.size.width + 3
+                    warn.draw(in: CGRect(x: right, y: rowRect.midY - warn.size.height / 2, width: warn.size.width, height: warn.size.height))
+                }
+                right -= 8
+            }
+            let x = check.maxX + 8
+            var attributes: [NSAttributedString.Key: Any] = [
+                .font: font,
+                .foregroundColor: rows.isEmpty || row.done ? CardPalette.secondaryText(tint) : CardPalette.text(tint),
+            ]
+            if row.done { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
+            let text = NSAttributedString(string: row.text.isEmpty ? " " : row.text, attributes: attributes)
+            let height = ceil(font.ascender - font.descender + font.leading)
+            text.draw(with: CGRect(x: x, y: rowRect.midY - height / 2, width: max(1, right - x), height: height),
+                      options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        }
+    }
+
+    /// Farbkarte (S-052): Farbfläche oben, darunter Name und Farbwert.
+    private func drawSwatch(_ color: NSColor, name: String, value: String) {
+        let top = max(0, bounds.height - SwatchLayout.textHeight)
+        let r = CardLayer.cornerRadius
+        let path = NSBezierPath()
+        path.move(to: CGPoint(x: 0, y: top))
+        path.line(to: CGPoint(x: 0, y: r))
+        path.appendArc(withCenter: CGPoint(x: r, y: r), radius: r, startAngle: 180, endAngle: 270)
+        path.line(to: CGPoint(x: bounds.width - r, y: 0))
+        path.appendArc(withCenter: CGPoint(x: bounds.width - r, y: r), radius: r, startAngle: 270, endAngle: 360)
+        path.line(to: CGPoint(x: bounds.width, y: top))
+        path.close()
+        color.setFill()
+        path.fill()
+        guard !hidesText else { return }
+        let x = CardLayer.textInset.width
+        let title = NSFont.systemFont(ofSize: CardLayer.fontSize, weight: .semibold)
+        let small = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        if name.isEmpty {
+            line(value, font: title, color: CardPalette.text(tint), y: top + 16, x: x)
+        } else {
+            let next = line(name, font: title, color: CardPalette.text(tint), y: top + 8, x: x)
+            line(value, font: small, color: CardPalette.secondaryText(tint), y: next + 1, x: x)
+        }
+    }
+
     private func symbol(_ name: String, size: CGFloat, color: NSColor) -> NSImage? {
         let config = NSImage.SymbolConfiguration(pointSize: size, weight: .medium).applying(.init(hierarchicalColor: color))
         return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config)
@@ -521,6 +619,15 @@ nonisolated final class CardTextLayer: CALayer {
     }
 }
 
+/// Eine Zeile einer Aufgabenliste, fertig zum Zeichnen.
+nonisolated struct TaskRow: Equatable, Sendable {
+    var text: String
+    var done: Bool
+    /// „Morgen 09:00“; leer ohne Datum oder wenn erledigt.
+    var due: String
+    var overdue: Bool
+}
+
 /// Was eine Karte zeigt, fertig aufbereitet für das Zeichnen.
 nonisolated enum CardContent: Equatable, Sendable {
     case text(String)
@@ -537,6 +644,9 @@ nonisolated enum CardContent: Equatable, Sendable {
     /// Phase 10c: Audiokarte oder Spotify-Karte (S-048, S-049). `time` steht unter dem Titel,
     /// `progress` 0 bis 1 (nil: kein Balken), `cover`: ein Bild liegt im Cover-Feld.
     case media(title: String, subtitle: String, time: String, progress: Double?, playing: Bool, cover: Bool, missing: Bool)
+    /// Phase 11: Aufgabenliste (S-050) und Farbkarte (S-052).
+    case tasks([TaskRow])
+    case swatch(r: Double, g: Double, b: Double, name: String, value: String)
 
     var isStroke: Bool { if case .stroke = self { true } else { false } }
 

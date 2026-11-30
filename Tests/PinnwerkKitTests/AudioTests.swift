@@ -139,7 +139,7 @@ func backupKeepsAudio() throws {
     for c in [card, link] { context.insert(c); c.board = board }
     try context.save()
     let manifest = try Backup.manifest(from: context)
-    #expect(manifest.version == 5 && manifest.audioFiles == [audioName] && manifest.imageFiles.contains(link.imageFile))
+    #expect(manifest.version == Backup.formatVersion && manifest.audioFiles == [audioName] && manifest.imageFiles.contains(link.imageFile))
     let file = dir.appending(path: "Test.pinnwerk-backup")
     try Backup.write(manifest, images: images, audio: audio, to: file)
     let opened = try Backup.open(file)

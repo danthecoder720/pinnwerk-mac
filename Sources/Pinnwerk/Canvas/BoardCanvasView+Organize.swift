@@ -21,7 +21,7 @@ extension BoardCanvasView {
 
     /// Die Werkzeuge der Werkzeugleiste links (S-031).
     enum Tool: String, CaseIterable, Identifiable {
-        case text, note, arrow, pen, board, column, link, image, audio
+        case text, note, tasks, arrow, pen, board, column, link, image, audio, swatch
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -34,6 +34,8 @@ extension BoardCanvasView {
             case .link: "Link"
             case .image: "Bild"
             case .audio: "Audio"
+            case .tasks: "Aufgaben"
+            case .swatch: "Farbe"
             }
         }
         var symbol: String {
@@ -47,6 +49,8 @@ extension BoardCanvasView {
             case .link: "link"
             case .image: "photo"
             case .audio: "music.note"
+            case .tasks: "checklist"
+            case .swatch: "paintpalette"
             }
         }
         var help: String {
@@ -60,6 +64,8 @@ extension BoardCanvasView {
             case .link: "Einen Link auf das Board legen (⇧⌘L). Zum Ablegen auf die Fläche ziehen."
             case .image: "Ein Bild auf das Board holen (⇧⌘B). Zum Ablegen auf die Fläche ziehen."
             case .audio: "Ein Lied oder eine Audiodatei auf das Board holen (⇧⌘T). Zum Ablegen auf die Fläche ziehen."
+            case .tasks: "Eine Aufgabenliste anlegen, eine Aufgabe pro Zeile (⇧⌘C). Zum Ablegen auf die Fläche ziehen."
+            case .swatch: "Eine Farbe als Karte ablegen, mit HEX, RGB oder HSL (⇧⌘R). Zum Ablegen auf die Fläche ziehen."
             }
         }
         /// Farbe des Symbols in der Werkzeugleiste (Phase 10). Text bleibt neutral.
@@ -74,6 +80,8 @@ extension BoardCanvasView {
             case .link: .sky
             case .image: .rose
             case .audio: .coral
+            case .tasks: .sage
+            case .swatch: .lavender
             }
         }
         /// Kennung beim Ziehen aus der Werkzeugleiste.
@@ -631,6 +639,10 @@ extension BoardCanvasView {
             chooseImages(at: point)
         case .audio:
             chooseAudio(at: point)
+        case .tasks:
+            createTaskList(at: point)
+        case .swatch:
+            createSwatch(at: point)
         }
     }
 

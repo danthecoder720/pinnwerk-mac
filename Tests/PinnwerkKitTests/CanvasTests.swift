@@ -108,7 +108,8 @@ func debouncer() async throws {
     let d = Debouncer(delay: .milliseconds(100)) { count += 1 }
     d.schedule(); d.schedule(); d.schedule()
     #expect(count == 0)
-    try await Task.sleep(for: .milliseconds(300))
+    // Bis zu 3 s warten: parallel laufende Tests können den Hauptthread kurz belegen.
+    for _ in 0..<60 where count == 0 { try await Task.sleep(for: .milliseconds(50)) }
     #expect(count == 1)
     d.schedule()
     d.flush()

@@ -66,6 +66,7 @@ enum SeedData {
             insertOrganize(into: main, model: model)
         }
         insertCreative(model: model, sortIndex: boards.count)
+        insertPlanning(model: model, sortIndex: boards.count + 1)
         try? context.save()
         model.selectedBoard = model.topBoards().first?.uid
     }
@@ -293,6 +294,71 @@ enum SeedData {
     static let previewTitle = "Zeltplatz am Seeufer"
     static let audioTitle = "Lagerfeuer am Abend"
     static let spotifyTitle = "Sommer am See"
+
+    static let planningBoardName = "Hütte streichen"
+    static let planningCenter = (x: 400.0, y: 190.0)
+    static let swatchName = "Fjordblau"
+
+    /// Planen (S-050 bis S-053): zwei Aufgabenlisten mit erledigten, fälligen, überfälligen
+    /// Aufgaben und eine Farbpalette aus Farbkarten in HEX, RGB und HSL.
+    private static func insertPlanning(model: AppModel, sortIndex: Int, now: Date = .now) {
+        let context = model.container.mainContext
+        let board = Board(name: planningBoardName, sortIndex: sortIndex)
+        board.viewportX = planningCenter.x
+        board.viewportY = planningCenter.y
+        board.color = CardColor.sky.rawValue
+        board.symbol = "paintbrush"
+        context.insert(board)
+        var z = 0
+        func add(_ card: Card) {
+            card.zIndex = z
+            z += 1
+            context.insert(card)
+            card.board = board
+        }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        func day(_ offset: Int, _ hour: Int) -> Date {
+            calendar.date(byAdding: .hour, value: offset * 24 + hour, to: today) ?? now
+        }
+        func list(_ x: Double, _ y: Double, _ items: [TaskItem], color: CardColor? = nil) {
+            let card = Card(kind: .tasks, x: x, y: y, width: 264, height: TaskLayout.height(count: items.count))
+            card.items = TaskList.encode(items)
+            card.color = color?.rawValue ?? ""
+            add(card)
+        }
+        let title = Card(kind: .text, x: 0, y: 0, width: 264, height: 48)
+        title.text = "Vor dem Streichen"
+        add(title)
+        list(0, 64, [
+            TaskItem(text: "Farbmuster bestellen", done: true),
+            TaskItem(text: "Fassade abwaschen", due: day(-1, 18)),
+            TaskItem(text: "Pinsel und Rollen kaufen", due: day(0, 17)),
+            TaskItem(text: "Gerüst beim Nachbarn leihen", due: day(1, 9)),
+            TaskItem(text: "Wetterbericht prüfen", due: day(4, 8), remind: false),
+            TaskItem(text: "Abdeckfolie"),
+        ])
+        list(288, 64, [
+            TaskItem(text: "Grundierung auftragen", due: day(6, 10)),
+            TaskItem(text: "Erster Anstrich"),
+            TaskItem(text: "Fensterrahmen weiß", done: true),
+        ], color: .sage)
+        let palette = Card(kind: .text, x: 592, y: 0, width: 196 * 2 - 16, height: 48)
+        palette.text = "Farben für die Hütte"
+        add(palette)
+        let swatches: [(String, String, SwatchFormat)] = [
+            (swatchName, "#2F6690", .hex), ("Schwedenrot", "#8E2C22", .rgb),
+            ("Moosgrün", "#6B7F4A", .hsl), ("Sand", "#E8D9B5", .hex),
+        ]
+        for (i, s) in swatches.enumerated() {
+            let card = Card(kind: .swatch, x: 592 + Double(i % 2) * 196, y: 64 + Double(i / 2) * 196,
+                            width: SwatchLayout.size.width, height: SwatchLayout.size.height)
+            card.text = s.0
+            card.swatch = s.1
+            card.swatchFormat = s.2.rawValue
+            add(card)
+        }
+    }
 
     /// Phase 10c (S-047 bis S-049): Linkkarte mit Vorschaubild, Audiokarte mit Cover und eine
     /// Spotify-Karte. Bilder und Ton werden erzeugt, nichts kommt aus dem Netz.

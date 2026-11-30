@@ -19,6 +19,8 @@ enum SelfTest {
     private static var failures = 0
     private static var count = 0
     static let persistText = "Neustart-Test\nZeile 2 🙂 äöü"
+    /// Ganze Sekunden: So übersteht das Datum das Speichern ohne Rundung.
+    static let persistDue = Date(timeIntervalSince1970: 2_100_000_000)
 
     static func runIfRequested(model: AppModel) {
         guard let mode else { return }
@@ -89,7 +91,8 @@ enum SelfTest {
         fresh.show(nil)
         model.deleteBoard(probeBoard)
         model.selectedBoard = first.uid
-        _ = await waitFor { model.canvas?.board?.uid == first.uid }
+        // Nach dem Board-Wechsel hängt SwiftUI die Fläche kurz um; warten, bis sie wieder im Fenster ist.
+        _ = await waitFor { model.canvas?.board?.uid == first.uid && model.canvas?.window != nil }
         check("S-014 die Fläche im Fenster zeigt alle sichtbaren Texte", canvas.visibleCardsWithoutText == 0)
 
         // S-008 Doppelklick auf freie Fläche
@@ -98,7 +101,8 @@ enum SelfTest {
         check("S-008 Doppelklick legt eine Textkarte an", first.cards.count == 1)
         check("S-008 die Karte liegt an der Klickstelle",
               card.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) } == CardGeometry.newTextCardRect(at: CGPoint(x: 100, y: 100)))
-        check("S-008 man kann sofort tippen", canvas.editingID == card?.uid && canvas.window?.firstResponder is NSTextView)
+        check("S-008 man kann sofort tippen", canvas.editingID == card?.uid && canvas.window?.firstResponder is NSTextView,
+              "Fenster \(canvas.window == nil ? "fehlt" : "da"), dieselbe Fläche \(canvas === model.canvas), key \(canvas.window?.isKeyWindow == true), Responder \(String(describing: canvas.window?.firstResponder.map { type(of: $0) }))")
 
         // S-009 Text tippen
         let typed = "Zeile 1\nZeile 2 🙂"
@@ -185,6 +189,7 @@ enum SelfTest {
         await creative(model, canvas)
         await drawing(model, canvas)
         await listening(model, canvas)
+        await planning(model, canvas)
         menus()
         symbols()
 
@@ -391,6 +396,8 @@ enum SelfTest {
             ("Karte", "Neues Unterboard", "n", [.command, .option]),
             ("Karte", "Neue Spalte", "k", [.command, .shift]),
             ("Karte", "Neuer Link …", "l", [.command, .shift]),
+            ("Karte", "Neue Aufgabenliste", "c", [.command, .shift]),
+            ("Karte", "Neue Farbkarte", "r", [.command, .shift]),
             ("Karte", "Bild hinzufügen …", "b", [.command, .shift]),
             ("Karte", "Audio hinzufügen …", "t", [.command, .shift]),
             ("Karte", "Abspielen oder anhalten", "p", [.command, .shift]),
@@ -401,6 +408,7 @@ enum SelfTest {
             ("Karte", "In „Unsortiert“ legen", "", []),
             ("Darstellung", "Übergeordnetes Board", "", []),
             ("Darstellung", "Fach „Unsortiert“", "u", [.command, .shift]),
+            ("Darstellung", "Informationen", "i", [.command, .option]),
             ("Darstellung", "Vergrößern", "+", [.command]),
             ("Darstellung", "Verkleinern", "-", [.command]),
             ("Darstellung", "Originalgröße", "0", [.command]),
@@ -427,7 +435,8 @@ enum SelfTest {
                      "sidebar.left", "square.on.square", "text.alignleft", "rectangle.split.1x2", "arrow.up.forward.square",
                      "questionmark.square.dashed", "lock.fill", "tray", "tray.fill", "chevron.right", "xmark", "note.text",
                      "arrow.up.right", "scribble.variable", "scribble", "music.note", "play.fill", "pause.fill",
-                     "exclamationmark.triangle"] + BoardSymbol.all.map(\.name)
+                     "exclamationmark.triangle", "checkmark", "exclamationmark.circle.fill", "sidebar.right",
+                     "eyedropper", "doc.on.doc"] + BoardSymbol.all.map(\.name)
                      + DrawTool.allCases.map(\.symbol)
             + BoardCanvasView.Tool.allCases.map(\.symbol)
         let missing = names.filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
@@ -932,6 +941,13 @@ enum SelfTest {
         TestImages.write(to: photo, width: 800, height: 600, hue: 0.4)
         await canvas.importImages([photo], at: CGPoint(x: 400, y: 0))
         try? FileManager.default.removeItem(at: photo)
+        // Phase 11: Aufgabenliste mit Häkchen und Datum, Farbkarte mit Format.
+        let tasks = Card(kind: .tasks, x: 0, y: 300, width: 240, height: TaskLayout.height(count: 2))
+        tasks.items = TaskList.encode([TaskItem(text: "Streichen", done: true), TaskItem(text: "Ölen", due: persistDue, remind: false)])
+        let swatch = Card(kind: .swatch, x: 300, y: 300, width: 180, height: 180)
+        (swatch.swatch, swatch.swatchFormat, swatch.text) = ("#8E2C22", SwatchFormat.rgb.rawValue, "Schwedenrot")
+        for card in [tasks, swatch] { model.container.mainContext.insert(card); card.board = board }
+        canvas.reloadCards()
         canvas.createTextCard(at: CGPoint(x: 0, y: 0))
         (canvas.window?.firstResponder as? NSTextView)?.insertText(persistText, replacementRange: NSRange(location: 0, length: 0))
         // Sofort beenden, noch im Modus Bearbeiten und bevor das verzögerte Speichern läuft.
@@ -946,6 +962,12 @@ enum SelfTest {
         let image = board?.cards.first { $0.kind == .image }
         check("S-015 nach Neustart ist die Bildkarte samt Bilddatei da",
               image != nil && model.images.exists(image?.imageFile ?? ""))
+        let tasks = board?.cards.first { $0.kind == .tasks }.map { TaskList.decode($0.items) } ?? []
+        check("S-050 nach Neustart sind Aufgaben, Häkchen und Datum da",
+              tasks.map(\.text) == ["Streichen", "Ölen"] && tasks.first?.done == true && tasks.last?.due == persistDue && tasks.last?.remind == false)
+        let swatch = board?.cards.first { $0.kind == .swatch }
+        check("S-052 nach Neustart ist die Farbkarte samt Format da",
+              swatch?.swatch == "#8E2C22" && swatch?.swatchFormat == "rgb" && swatch?.text == "Schwedenrot")
     }
 
     // MARK: Kreativ (S-039 bis S-043)
@@ -1282,7 +1304,7 @@ enum SelfTest {
         _ = await waitFor { canvas.board?.uid == home.uid }
         let own = canvas.createLinkCard(url: URL(string: "https://www.beispiel-see.de/kanu")!, title: "Mein Kanu", at: CGPoint(x: 0, y: 300))
         _ = await waitFor { !canvas.isLoadingPreviews }
-        check("S-047 ein eigener Titel bleibt", own?.linkTitle == "Mein Kanu" && own?.imageFile.isEmpty == false)
+        check("S-047 ein eigener Titel bleibt", own?.linkTitle == "Mein Kanu" && own?.imageFile.isEmpty == false, "titel=\(own?.linkTitle ?? "nil") bild=\(own?.imageFile ?? "nil") lädt=\(canvas.isLoadingPreviews)")
         let mail = canvas.createLinkCard(url: URL(string: "mailto:a@example.com")!, at: CGPoint(x: 0, y: 600))
         check("S-047 mailto-Links holen keine Vorschau", log.urls.count == 2 && !canvas.isLoadingPreviews && mail != nil)
         canvas.previewFetcher = { url in log.urls.append(url); return nil }
@@ -1405,6 +1427,224 @@ enum SelfTest {
         check("S-048 eine Datei, die kein Audio ist, wird abgelehnt", model.notice == "Diese Datei ist kein unterstütztes Audio.")
         check("S-048 VoiceOver liest Titel, Künstler und Zustand",
               canvas.accessibilityLabelText(of: ghost) == "Audio: Verschwunden, Datei fehlt")
+    }
+
+    // MARK: Planen (S-050 bis S-053)
+
+    private static func planning(_ model: AppModel, _ canvas: BoardCanvasView) async {
+        let home = model.addBoard(rename: false)
+        model.rename(home.uid, to: "Planen-Test")
+        model.selectedBoard = home.uid
+        guard await waitFor({ canvas.board?.uid == home.uid }), let undo = canvas.undoManager,
+              let center = model.reminders.center as? RecordingReminderCenter else {
+            return check("Planen-Test: Fläche und Schein-Mitteilungen bereit", false)
+        }
+        canvas.window?.makeFirstResponder(canvas)
+        canvas.setViewport(Viewport(centerX: 300, centerY: 250, zoom: 1))
+        undo.removeAllActions()
+        func editorView() -> NSTextView? { canvas.window?.firstResponder as? NSTextView }
+        func type(_ text: String) { editorView().map { $0.insertText(text, replacementRange: $0.selectedRange()) } }
+        func replaceAll(_ text: String) {
+            guard let view = editorView() else { return }
+            view.selectAll(nil)
+            view.insertText(text, replacementRange: view.selectedRange())
+        }
+        func items(_ card: Card?) -> [TaskItem] { card.map { TaskList.decode($0.items) } ?? [] }
+        func rows(_ card: Card?) -> [TaskRow] {
+            guard let id = card?.uid, case .tasks(let rows) = canvas.layers[id]?.content else { return [] }
+            return rows
+        }
+        func settle() async {
+            model.saveNow()
+            await model.reminders.settle()
+        }
+
+        // S-050 Aufgabenliste anlegen und schreiben
+        let cardsBefore = canvas.cardCount
+        canvas.use(.tasks)
+        let listID = canvas.editingID
+        let list = listID.flatMap { canvas.card($0) }
+        check("S-050 „Aufgaben“ legt eine Aufgabenliste an, gleich zum Schreiben",
+              list?.kind == .tasks && editorView() != nil && canvas.isEditingTasks)
+        type("Zelt")
+        type("\n")
+        type("Kocher\nLampe")
+        check("S-050 jede Zeile wird eine Aufgabe, die Karte wächst mit",
+              list?.height == TaskLayout.height(count: 3), "\(list?.height ?? 0)")
+        canvas.endEditing()
+        check("S-050 nach dem Schreiben stehen drei offene Aufgaben in der Liste",
+              items(list).map(\.text) == ["Zelt", "Kocher", "Lampe"] && items(list).allSatisfy { !$0.done })
+        check("S-050 Anlegen und Schreiben sind ein Schritt „Neue Aufgabenliste“", undo.undoActionName == "Neue Aufgabenliste")
+
+        // S-050 Abhaken mit einem Klick auf den Kreis
+        if let list {
+            let check1 = TaskLayout(width: list.width, count: 3).checks[1]
+            click(canvas, at: canvas.viewPoint(ofCanvas: CGPoint(x: list.x + check1.midX, y: list.y + check1.midY)))
+        }
+        check("S-050 Klick auf den Kreis hakt die Aufgabe ab", items(list).map(\.done) == [false, true, false])
+        check("S-050 Abhaken ist ein Schritt „Aufgabe erledigt“", undo.undoActionName == "Aufgabe erledigt")
+        check("S-050 erledigt: Häkchen und durchgestrichen auf der Karte", rows(list).map(\.done) == [false, true, false])
+        undo.undo()
+        check("S-050 ⌘Z öffnet die Aufgabe wieder", items(list).map(\.done) == [false, false, false])
+        if let list {
+            click(canvas, at: canvas.viewPoint(ofCanvas: CGPoint(x: list.x + list.width - 40, y: list.y + 26)))
+        }
+        check("S-050 ein Klick neben den Kreis hakt nichts ab", items(list).allSatisfy { !$0.done })
+
+        // S-050 Bearbeiten behält Häkchen und Datum an ihrer Aufgabe
+        if let id = listID { canvas.toggleTask(id, index: 0) }
+        let kocherID = items(list).dropFirst().first?.id
+        if let id = listID { canvas.beginEditing(id) }
+        check("S-050 Bearbeiten zeigt eine Aufgabe pro Zeile", editorView()?.string == "Zelt\nKocher\nLampe", editorView()?.string ?? "")
+        replaceAll("Zelt\nGaskocher\n\nLampe")
+        canvas.endEditing()
+        check("S-050 leere Zeilen fallen weg, Häkchen und Kennung bleiben",
+              items(list).map(\.text) == ["Zelt", "Gaskocher", "Lampe"] && items(list).first?.done == true
+              && items(list).dropFirst().first?.id == kocherID && list?.height == TaskLayout.height(count: 3))
+        check("S-050 Bearbeiten ist ein Schritt „Aufgaben bearbeiten“", undo.undoActionName == "Aufgaben bearbeiten")
+        canvas.use(.tasks)
+        canvas.endEditing()
+        check("S-050 eine leere Aufgabenliste verschwindet beim Verlassen", canvas.cardCount == cardsBefore + 1)
+        if let list {
+            check("S-050 VoiceOver liest den Stand und bietet „Abhaken“",
+                  canvas.accessibilityLabelText(of: list) == "Aufgabenliste, 1 von 3 erledigt"
+                  && canvas.accessibilityActionNames(of: list).contains("Abhaken: Gaskocher"),
+                  canvas.accessibilityLabelText(of: list))
+            canvas.select([list.uid])
+            let before = list.height
+            canvas.resizeSelection(dw: 80, dh: 200)
+            check("S-050 Größe ändern ändert nur die Breite", list.width == TaskLayout.width + 80 && list.height == before,
+                  "\(list.width)×\(list.height)")
+        }
+
+        // S-051 Fälligkeit und Erinnerung
+        guard let listID else { return }
+        center.granted = .notAsked
+        center.answer = true
+        var current = items(list)
+        current[1].due = Date.now.addingTimeInterval(3600)
+        canvas.setTaskItems(listID, current, name: "Fälligkeit setzen")
+        await settle()
+        let reminderID = "pinnwerk.task.\(current[1].id.uuidString)"
+        check("S-051 beim ersten Datum fragt Pinnwerk nach der Erlaubnis, einmal", center.requests == 1)
+        check("S-051 die Erinnerung ist geplant, mit Aufgabe und Board",
+              center.scheduled[reminderID]?.title == "Gaskocher" && center.scheduled[reminderID]?.body == "Board „Planen-Test“"
+              && center.scheduled.count == 1, center.scheduled.keys.joined(separator: ", "))
+        check("S-051 die Karte zeigt die Fälligkeit", rows(list).dropFirst().first?.due.hasPrefix("Heute") == true
+              || rows(list).dropFirst().first?.due.hasPrefix("Morgen") == true, rows(list).dropFirst().first?.due ?? "")
+        current[1].remind = false
+        canvas.setTaskItems(listID, current, name: "Erinnerung aus")
+        await settle()
+        check("S-051 „Erinnern“ aus nimmt die Erinnerung weg", center.scheduled.isEmpty)
+        current[1].remind = true
+        canvas.setTaskItems(listID, current, name: "Erinnerung an")
+        await settle()
+        canvas.toggleTask(listID, index: 1)
+        await settle()
+        check("S-051 eine erledigte Aufgabe erinnert nicht mehr", center.scheduled.isEmpty && center.requests == 1)
+        canvas.toggleTask(listID, index: 1)
+        current = items(list)
+        current[2].due = Date.now.addingTimeInterval(-7200)
+        canvas.setTaskItems(listID, current, name: "Fälligkeit setzen")
+        await settle()
+        check("S-051 überfällig: rot auf der Karte, keine Erinnerung in der Vergangenheit",
+              rows(list).last?.overdue == true && center.scheduled[ "pinnwerk.task.\(current[2].id.uuidString)"] == nil
+              && center.scheduled.count == 1)
+        check("S-051 VoiceOver sagt „überfällig“", canvas.accessibilityLabelText(of: list!).hasSuffix("1 überfällig"))
+
+        // Schnelle Änderungen im Informationsbereich werden ein Schritt
+        let firstDue = current[1].due
+        for minutes in [10, 20, 30] {
+            current[1].due = Date.now.addingTimeInterval(Double(minutes) * 60 + 3600)
+            canvas.setTaskItems(listID, current, name: "Fälligkeit ändern", coalesce: true)
+        }
+        _ = await waitFor({ !canvas.hasPendingChange })
+        check("S-053 schnelle Änderungen am Datum werden ein Schritt „Fälligkeit ändern“",
+              undo.undoActionName == "Fälligkeit ändern", undo.undoActionName)
+        undo.undo()
+        check("S-053 ⌘Z setzt das Datum auf den Wert davor zurück", items(list)[1].due == firstDue)
+        current = items(list)
+        current[1].due = Date.now.addingTimeInterval(9000)
+        canvas.setTaskItems(listID, current, name: "Fälligkeit ändern", coalesce: true)
+        undo.undo()
+        check("S-053 ⌘Z gleich danach widerruft auch eine noch offene Änderung", items(list)[1].due == firstDue)
+        await settle()
+
+        // Erlaubnis verweigert: ein Hinweis, einmal
+        center.cancel(Array(center.scheduled.keys))
+        center.granted = .denied
+        model.notice = nil
+        current = items(list)
+        current[0].done = false
+        current[0].due = Date.now.addingTimeInterval(5000)
+        canvas.setTaskItems(listID, current, name: "Fälligkeit setzen")
+        await settle()
+        check("S-051 ohne Erlaubnis sagt ein Hinweis, wo man sie gibt",
+              model.notice == "Mitteilungen für Pinnwerk sind aus. Erlaube sie in den Systemeinstellungen unter Mitteilungen.",
+              model.notice ?? "kein Hinweis")
+        check("S-051 ohne Erlaubnis ist nichts geplant", center.scheduled.isEmpty)
+        center.granted = .allowed
+        model.notice = nil
+
+        // Klick auf eine Erinnerung öffnet das Board mit der Karte
+        let other = model.addBoard(rename: false)
+        model.selectedBoard = other.uid
+        _ = await waitFor { canvas.board?.uid == other.uid }
+        model.revealCard(listID)
+        let revealed = await waitFor { canvas.board?.uid == home.uid && canvas.selection == [listID] }
+        check("S-051 Klick auf die Erinnerung öffnet das Board und wählt die Liste aus", revealed)
+        model.deleteBoard(other)
+        model.selectedBoard = home.uid
+        _ = await waitFor { canvas.board?.uid == home.uid }
+
+        // S-052 Farbkarte
+        model.inspectorOpen = false
+        model.lastSwatch = "#2F6690"
+        canvas.use(.swatch, at: CGPoint(x: 400, y: 0))
+        let swatch = canvas.selection.first.flatMap { canvas.card($0) }
+        check("S-052 „Farbe“ legt eine Farbkarte in der zuletzt gewählten Farbe an",
+              swatch?.kind == .swatch && swatch?.swatch == "#2F6690" && swatch?.width == SwatchLayout.size.width)
+        check("S-052 Anlegen öffnet den Informationsbereich und ist ein Schritt",
+              model.inspectorOpen && undo.undoActionName == "Neue Farbkarte")
+        guard let swatch else { return }
+        canvas.setSwatch(swatch.uid, SwatchColor.parse("rgb(255, 0, 0)")!)
+        check("S-052 ein RGB-Wert setzt die Farbe", swatch.swatch == "#FF0000" && model.lastSwatch == "#FF0000")
+        check("S-052 Farbe ändern ist ein Schritt", undo.undoActionName == "Farbe ändern")
+        undo.undo()
+        check("S-052 ⌘Z holt die alte Farbe zurück", swatch.swatch == "#2F6690")
+        undo.redo()
+        canvas.setSwatchFormat(swatch.uid, .hsl)
+        let value: String = { if case .swatch(_, _, _, _, let v) = canvas.layers[swatch.uid]?.content { v } else { "" } }()
+        check("S-052 Format HSL zeigt den Wert als HSL", value == "hsl(0, 100%, 50%)", value)
+        canvas.copySwatchValue(swatch.uid)
+        check("S-052 „Farbwert kopieren“ legt den Wert im Format in die Zwischenablage",
+              NSPasteboard.general.string(forType: .string) == "hsl(0, 100%, 50%)")
+        let sampler = canvas.colorSampler
+        canvas.colorSampler = { done in done(SwatchColor(hex: "#00FF00")) }
+        canvas.sampleColor(for: swatch.uid)
+        _ = await waitFor { swatch.swatch == "#00FF00" }
+        canvas.colorSampler = sampler
+        check("S-052 die Pipette übernimmt die aufgenommene Farbe", swatch.swatch == "#00FF00")
+        canvas.beginEditing(swatch.uid)
+        type("Signalgrün")
+        canvas.endEditing()
+        check("S-052 der Titel ändert die Größe nicht", swatch.text == "Signalgrün" && swatch.height == SwatchLayout.size.height)
+        check("S-052 VoiceOver liest Name und Wert",
+              canvas.accessibilityLabelText(of: swatch) == "Farbkarte Signalgrün, hsl(120, 100%, 50%)",
+              canvas.accessibilityLabelText(of: swatch))
+        if let menu = canvas.menu(for: rightClick(canvas, swatch.uid)) {
+            let titles = menu.items.map(\.title)
+            check("S-052 Kontextmenü: aufnehmen, kopieren, Format",
+                  ["Titel bearbeiten", "Farbe aufnehmen", "Farbwert kopieren", "Farbformat"].allSatisfy(titles.contains))
+        }
+
+        // S-053 Informationsbereich folgt der Auswahl
+        canvas.select([swatch.uid, listID])
+        check("S-053 der Informationsbereich kennt die Auswahl, in Leserichtung",
+              model.selectedCards == [swatch.uid, listID], "\(model.selectedCards.count)")
+        canvas.select([])
+        check("S-053 ohne Auswahl ist er leer", model.selectedCards.isEmpty)
+        model.inspectorOpen = false
     }
 
     private static func rightClick(_ canvas: BoardCanvasView, _ id: UUID) -> NSEvent {

@@ -88,6 +88,17 @@ verwendet Pinnwerk Apples deutsche Standardwörter.
 | Audio hinzufügen … | Audiodateien auswählen und als Karten anlegen (⇧⌘T) | Musik importieren, Hochladen |
 | Abspielen / Anhalten | Audio- oder Spotify-Karte starten bzw. pausieren (⇧⌘P) | Play, Pause, Stopp |
 | In Spotify öffnen | Den Spotify-Link in der Spotify-App zeigen | In App öffnen |
+| Aufgabenliste | Karte mit Aufgaben, eine pro Zeile, mit Kreis zum Abhaken (Werkzeug „Aufgaben“, „Neue Aufgabenliste“ ⇧⌘C) | To-do-Liste, Checkliste |
+| Aufgabe | Eine Zeile einer Aufgabenliste | Punkt, Eintrag, Task |
+| Abhaken / Aufgabe erledigt / Aufgabe offen | Kreis anklicken; Namen der Schritte beim Widerrufen | Abschließen, Erledigen, Ankreuzen |
+| Fällig / Fälligkeit | Datum mit Uhrzeit einer Aufgabe (Informationsbereich) | Deadline, Termin, Frist |
+| Überfällig | Fällig in der Vergangenheit und noch offen: rot mit Warnsymbol | Verspätet, Abgelaufen |
+| Erinnern | Zur Fälligkeit eine Mitteilung von macOS zeigen | Benachrichtigen, Alarm, Wecker |
+| Farbkarte | Karte mit einer Farbe, ihrem Namen und Farbwert („Neue Farbkarte“ ⇧⌘R) | Farbfeld, Swatch, Farbmuster |
+| Farbwert / Farbformat | Die Farbe als HEX, RGB oder HSL / welche dieser Schreibweisen die Karte zeigt | Farbcode, Hexwert |
+| Farbe aufnehmen / Aufnehmen | Mit der Pipette von macOS eine Farbe auf dem Bildschirm übernehmen | Pipette verwenden, Abgreifen |
+| Farbwert kopieren / Kopieren (Farbkarte) | Den Farbwert im gewählten Format als Text kopieren | Code kopieren |
+| Informationsbereich / Informationen einblenden | Bereich rechts mit den Einstellungen der Auswahl (⌥⌘I) | Inspektor, Seitenleiste rechts, Details |
 | Sicherung exportieren … | Alle Boards in eine Sicherung schreiben | Backup erstellen, Speichern unter |
 | Sicherung importieren … | Eine Sicherung einlesen | Wiederherstellen, Laden |
 | Hinzufügen (Import) | Boards der Sicherung zu den vorhandenen dazunehmen | Zusammenführen |

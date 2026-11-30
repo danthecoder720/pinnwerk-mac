@@ -33,6 +33,10 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
     public var mediaFile: String = ""
     public var duration: Double = 0
     public var artist: String = ""
+    /// Ab Schema 6 (Phase 11): Aufgaben, Farbwert, Farbformat.
+    public var items: Data = Data()
+    public var swatch: String = ""
+    public var swatchFormat: String = ""
 
     public init(_ card: Card) {
         uid = card.uid
@@ -62,6 +66,9 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         mediaFile = card.mediaFile
         duration = card.duration
         artist = card.artist
+        items = card.items
+        swatch = card.swatch
+        swatchFormat = card.swatchFormat
     }
 
     /// Liest auch Karten aus Sicherungen und der Zwischenablage von Version 1, ohne die neuen Felder.
@@ -94,6 +101,9 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         mediaFile = try c.decodeIfPresent(String.self, forKey: .mediaFile) ?? ""
         duration = try c.decodeIfPresent(Double.self, forKey: .duration) ?? 0
         artist = try c.decodeIfPresent(String.self, forKey: .artist) ?? ""
+        items = try c.decodeIfPresent(Data.self, forKey: .items) ?? Data()
+        swatch = try c.decodeIfPresent(String.self, forKey: .swatch) ?? ""
+        swatchFormat = try c.decodeIfPresent(String.self, forKey: .swatchFormat) ?? ""
     }
 
     public var kind: CardKind { CardKind(rawValue: kindRaw) ?? .text }
@@ -126,6 +136,9 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         if card.mediaFile != mediaFile { card.mediaFile = mediaFile }
         if card.duration != duration { card.duration = duration }
         if card.artist != artist { card.artist = artist }
+        if card.items != items { card.items = items }
+        if card.swatch != swatch { card.swatch = swatch }
+        if card.swatchFormat != swatchFormat { card.swatchFormat = swatchFormat }
     }
 }
 
@@ -216,6 +229,12 @@ public enum CardClipboard {
                 return title.isEmpty ? card.linkURL : "\(title)\n\(card.linkURL)"
             case .column, .board: return card.text.isEmpty ? nil : card.text
             case .audio: return card.artist.isEmpty ? card.text : "\(card.text) – \(card.artist)"
+            case .tasks:
+                let lines = TaskList.decode(card.items).map { "\($0.done ? "☑" : "☐") \($0.text)" }
+                return lines.isEmpty ? nil : lines.joined(separator: "\n")
+            case .swatch:
+                let value = SwatchColor(hex: card.swatch)?.text(SwatchFormat.named(card.swatchFormat)) ?? card.swatch
+                return card.text.isEmpty ? value : "\(card.text) \(value)"
             case .image, .shortcut, .arrow, .stroke: return nil
             }
         }.joined(separator: "\n\n")

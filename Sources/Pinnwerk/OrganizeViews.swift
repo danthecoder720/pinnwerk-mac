@@ -12,7 +12,7 @@ struct ToolRail: View {
         VStack(spacing: Space.xs) {
             ForEach(BoardCanvasView.Tool.allCases) { tool in
                 ToolButton(tool: tool)
-                if tool == .note || tool == .pen || tool == .column {
+                if tool == .tasks || tool == .pen || tool == .column {
                     Divider().frame(width: 32).padding(.vertical, Space.xs)
                 }
             }
@@ -219,6 +219,8 @@ private struct InboxRow: View {
         case .arrow: "arrow.up.right"
         case .stroke: "scribble"
         case .audio: "music.note"
+        case .tasks: "checklist"
+        case .swatch: "paintpalette"
         }
     }
 
@@ -232,6 +234,8 @@ private struct InboxRow: View {
         case .arrow: "Pfeil"
         case .stroke: "Strich"
         case .audio: card.text.isEmpty ? "Audio" : card.text
+        case .tasks: TaskList.decode(card.items).first?.text ?? "Aufgabenliste"
+        case .swatch: card.text.isEmpty ? card.swatch : card.text
         }
     }
 }

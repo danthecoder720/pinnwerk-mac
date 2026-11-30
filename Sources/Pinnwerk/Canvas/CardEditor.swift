@@ -45,6 +45,27 @@ final class CardEditor: NSView, NSTextViewDelegate {
 
     func undoManager(for view: NSTextView) -> UndoManager? { typingUndo }
 
+    /// Um wie viel eine Zeile fester Höhe den Text tiefer setzt als mittig (der Zwischenraum liegt oben).
+    static func textShift(lineHeight: CGFloat) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: CardLayer.fontSize)
+        return (lineHeight - (font.ascender - font.descender + font.leading)) / 2
+    }
+
+    /// Feste Zeilenhöhe: In einer Aufgabenliste steht jede Zeile neben ihrem Kreis. Ohne
+    /// `baselineOffset`, denn der verkürzt unter TextKit 2 die Zeilen; den Versatz nach oben
+    /// übernimmt die Lage des Editors (`textShift`).
+    func setLineHeight(_ height: CGFloat) {
+        let font = textView.font ?? .systemFont(ofSize: CardLayer.fontSize)
+        let style = NSMutableParagraphStyle()
+        style.minimumLineHeight = height
+        style.maximumLineHeight = height
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: textView.textColor ?? .labelColor,
+                                                          .paragraphStyle: style]
+        textView.defaultParagraphStyle = style
+        textView.typingAttributes = attributes
+        textView.textStorage?.setAttributes(attributes, range: NSRange(location: 0, length: textView.textStorage?.length ?? 0))
+    }
+
     override var isFlipped: Bool { true }
 
     /// `viewRect`: die Karte in Fensterpunkten. `canvasSize`: die Karte in Flächenpunkten.

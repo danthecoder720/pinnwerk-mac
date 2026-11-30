@@ -366,6 +366,91 @@ public enum SchemaV5: VersionedSchema {
     }
 }
 
+public enum SchemaV6: VersionedSchema {
+    public static let versionIdentifier = Schema.Version(6, 0, 0)
+    public static var models: [any PersistentModel.Type] { [Board.self, Card.self] }
+
+    @Model
+    public final class Board {
+        public var uid: UUID = UUID()
+        public var name: String = ""
+        public var sortIndex: Int = 0
+        public var createdAt: Date = Date.now
+        public var viewportX: Double = 0
+        public var viewportY: Double = 0
+        public var zoom: Double = 1
+        public var isNested: Bool = false
+        /// Seit V3: CardColor.rawValue; leer = automatisch, aus der ID abgeleitet (S-043).
+        public var color: String = ""
+        /// Seit V3: SF-Symbol-Name aus BoardSymbol.all; leer = Standardsymbol (S-043).
+        public var symbol: String = ""
+        @Relationship(deleteRule: .cascade, inverse: \Card.board)
+        public var cards: [Card] = []
+
+        public init(name: String, sortIndex: Int) {
+            self.name = name
+            self.sortIndex = sortIndex
+        }
+    }
+
+    @Model
+    public final class Card {
+        public var uid: UUID = UUID()
+        public var board: Board?
+        public var kindRaw: String = CardKind.text.rawValue
+        public var x: Double = 0
+        public var y: Double = 0
+        public var width: Double = 200
+        public var height: Double = 120
+        public var zIndex: Int = 0
+        public var text: String = ""
+        public var linkURL: String = ""
+        public var linkTitle: String = ""
+        public var imageFile: String = ""
+        public var createdAt: Date = Date.now
+        public var modifiedAt: Date = Date.now
+        public var refBoard: UUID?
+        public var columnUID: UUID?
+        public var order: Int = 0
+        public var inInbox: Bool = false
+        public var locked: Bool = false
+        /// Seit V3: CardColor.rawValue; leer = ohne Farbe. Eine Textkarte mit Farbe ist ein
+        /// Notizzettel (S-039, S-040), bei Pfeilen die Strichfarbe (S-042).
+        public var color: String = ""
+        /// Seit V3: Pfeile (CardKind.arrow) verbinden diese beiden Karten (S-041).
+        public var fromCard: UUID?
+        public var toCard: UUID?
+        /// Seit V4: Striche (CardKind.stroke, S-044): der Stift (Pen.rawValue) und die Punkte,
+        /// auf das Kartenrechteck bezogen (StrokeGeometry.encode).
+        public var pen: String = ""
+        public var ink: Data = Data()
+        /// Seit V5: Audiokarten (CardKind.audio, S-048): Datei im Audio-Ordner, Dauer in
+        /// Sekunden und Künstler. Bei Spotify-Linkkarten steht hier der Künstler (S-049).
+        public var mediaFile: String = ""
+        public var duration: Double = 0
+        public var artist: String = ""
+        /// Neu in V6: Aufgabenlisten (CardKind.tasks, S-050): die Aufgaben als JSON
+        /// (TaskList.encode). Farbkarten (CardKind.swatch, S-052): Farbwert „#RRGGBB“ und das
+        /// gewählte Format (SwatchFormat.rawValue).
+        public var items: Data = Data()
+        public var swatch: String = ""
+        public var swatchFormat: String = ""
+
+        public var kind: CardKind {
+            get { CardKind(rawValue: kindRaw) ?? .text }
+            set { kindRaw = newValue.rawValue }
+        }
+
+        public init(kind: CardKind, x: Double, y: Double, width: Double = 200, height: Double = 120) {
+            self.kindRaw = kind.rawValue
+            self.x = x
+            self.y = y
+            self.width = width
+            self.height = height
+        }
+    }
+}
+
 public enum CardKind: String, Codable, Sendable, CaseIterable {
     case text, image, link
     /// Phase 9: Board-Karte (Unterboard), Verknüpfung zu einem Board, Spalte.
@@ -376,23 +461,26 @@ public enum CardKind: String, Codable, Sendable, CaseIterable {
     case stroke
     /// Phase 10c: eine Audiodatei zum Abspielen (S-048).
     case audio
+    /// Phase 11: Aufgabenliste (S-050) und Farbkarte (S-052).
+    case tasks, swatch
 }
 
-public typealias Board = SchemaV5.Board
-public typealias Card = SchemaV5.Card
+public typealias Board = SchemaV6.Board
+public typealias Card = SchemaV6.Card
 
 public enum PinnwerkMigrationPlan: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self] }
+    public static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self] }
     public static var stages: [MigrationStage] {
         [.lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self),
          .lightweight(fromVersion: SchemaV2.self, toVersion: SchemaV3.self),
          .lightweight(fromVersion: SchemaV3.self, toVersion: SchemaV4.self),
-         .lightweight(fromVersion: SchemaV4.self, toVersion: SchemaV5.self)]
+         .lightweight(fromVersion: SchemaV4.self, toVersion: SchemaV5.self),
+         .lightweight(fromVersion: SchemaV5.self, toVersion: SchemaV6.self)]
     }
 }
 
 public enum PinnwerkStore {
-    public static var schema: Schema { Schema(versionedSchema: SchemaV5.self) }
+    public static var schema: Schema { Schema(versionedSchema: SchemaV6.self) }
 
     /// Öffnet die Datenbank an `url` mit Migrationsplan.
     public static func container(at url: URL) throws -> ModelContainer {

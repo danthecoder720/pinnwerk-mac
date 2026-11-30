@@ -1,6 +1,7 @@
 import AppKit
 import SwiftData
 import SwiftUI
+import UserNotifications
 import PinnwerkKit
 
 // Pinnwerk
@@ -31,15 +32,28 @@ struct PinnwerkApp: App {
         .windowToolbarStyle(.unified)
         .commands { PinnwerkCommands(model: model, hasBoard: menu.hasBoard, selectedLink: menu.selectedLink,
                                             hasSelection: menu.hasSelection, selectionLocked: menu.selectionLocked,
-                                            canGoUp: menu.canGoUp, arrowMode: menu.arrowMode, drawMode: menu.drawMode) }
+                                            canGoUp: menu.canGoUp, arrowMode: menu.arrowMode, drawMode: menu.drawMode,
+                                            inspectorOpen: menu.inspectorOpen) }
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Aus dem Terminal gestartet ist der Prozess noch keine Vordergrund-App.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
+        // S-051: Klick auf eine Erinnerung öffnet ihr Board. Testläufe fassen die Zentrale nicht an.
+        if !Store.isOverridden { UNUserNotificationCenter.current().delegate = self }
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard let raw = response.notification.request.content.userInfo["card"] as? String, let id = UUID(uuidString: raw) else { return }
+        await MainActor.run { AppModel.current?.revealCard(id) }
+    }
+
+    /// Auch bei offener App als Banner zeigen.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -85,7 +99,7 @@ enum Store {
     }
 
     /// Einmalig vor einer Umstellung des Datenmodells (Schema 2 in Phase 9, Schema 3 in Phase 10a, Schema 4 in
-    /// Phase 10b, Schema 5 in Phase 10c): Kopie der alten Datenbank in „Sicherungen/Datenbank vor Schema N“.
+    /// Phase 10b, Schema 5 in Phase 10c, Schema 6 in Phase 11): Kopie der alten Datenbank in „Sicherungen/Datenbank vor Schema N“.
     /// Die Umstellung geht nur vorwärts.
     static func copyBefore(schema version: Int) {
         guard !isOverridden else { return }
@@ -103,7 +117,7 @@ enum Store {
     }
 
     static func makeContainer() -> ModelContainer {
-        copyBefore(schema: 5)
+        copyBefore(schema: 6)
         do {
             return try PinnwerkStore.container(at: url)
         } catch {
