@@ -682,6 +682,9 @@ public enum CardKind: String, Codable, Sendable, CaseIterable {
     case tasks, swatch
     /// Gestalten: Sticker mit einem Emoji (S-059) und Form mit Text (S-060).
     case sticker, shape
+    /// Ordnen: Rahmen um Karten (S-065), Tabelle (S-066), Zeitstrahl (S-067), Kanban (S-068).
+    /// Ihr Inhalt steht als Text in `text`; kein neues Datenbankfeld nötig.
+    case frame, table, timeline, kanban
 }
 
 public typealias Board = SchemaV8.Board

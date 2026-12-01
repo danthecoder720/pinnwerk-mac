@@ -66,7 +66,7 @@ struct InspectorView: View {
     }
 
     static func colorable(_ kind: CardKind) -> Bool {
-        [.text, .link, .column, .stroke, .audio, .tasks, .shape].contains(kind)
+        [.text, .link, .column, .stroke, .audio, .tasks, .shape, .frame, .table, .timeline, .kanban].contains(kind)
     }
 
     static func kindTitle(_ card: Card) -> String {
@@ -84,6 +84,10 @@ struct InspectorView: View {
         case .swatch: "Farbkarte"
         case .sticker: "Sticker"
         case .shape: "Form: \(ShapeKind.named(card.shape).title)"
+        case .frame: "Rahmen"
+        case .table: "Tabelle"
+        case .timeline: "Zeitstrahl"
+        case .kanban: "Kanban"
         }
     }
 }

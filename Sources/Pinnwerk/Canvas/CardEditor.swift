@@ -15,6 +15,8 @@ final class CardEditor: NSView, NSTextViewDelegate {
 
     /// Abstand des Textes zum Rand des Editors (Flächenpunkte).
     var inset = CardLayer.textInset
+    /// Tasten mit eigener Bedeutung (Mindmap: Tab, Return). true = erledigt.
+    var onCommand: ((Selector) -> Bool)?
 
     init(text: String, textColor: NSColor = .labelColor, font: NSFont = .systemFont(ofSize: CardLayer.fontSize),
          alignment: NSTextAlignment = .natural, onChange: @escaping (String) -> Void, onEnd: @escaping () -> Void) {
@@ -94,6 +96,7 @@ final class CardEditor: NSView, NSTextViewDelegate {
     func textDidChange(_ notification: Notification) { onChange(textView.string) }
 
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        if onCommand?(selector) == true { return true }
         if selector == #selector(cancelOperation(_:)) {
             onEnd()
             return true

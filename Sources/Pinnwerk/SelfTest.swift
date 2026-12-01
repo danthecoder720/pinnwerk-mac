@@ -71,6 +71,7 @@ enum SelfTest {
             return
         }
         canvas.setViewport(Viewport(centerX: 0, centerY: 0, zoom: 1))
+        canvas.snapping = false
 
         // S-014 Eine Fläche, die ein Board vor ihrer ersten Größe bekommt (Fensterstart),
         // zeichnet danach trotzdem den Text aller sichtbaren Karten.
@@ -192,6 +193,8 @@ enum SelfTest {
         await planning(model, canvas)
         await safety(model, canvas)
         await design(model, canvas)
+        await structure(model, canvas)
+        await capture(model, canvas)
         menus()
         symbols()
 
@@ -220,6 +223,7 @@ enum SelfTest {
         try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tmp) }
         canvas.setViewport(Viewport(centerX: 0, centerY: 0, zoom: 1))
+        canvas.snapping = false
         canvas.select([])
 
         // S-015 Bild und Nicht-Bild auf einmal ablegen
@@ -380,6 +384,17 @@ enum SelfTest {
             ("Ablage", "Board löschen …", "", []),
             ("Ablage", "Sicherung exportieren …", "e", [.command, .shift]),
             ("Ablage", "Sicherung importieren …", "i", [.command, .shift]),
+            ("Ablage", "Neues Board aus Vorlage …", "n", [.command, .option, .shift]),
+            ("Ablage", "Board als Vorlage sichern …", "", []),
+            ("Ablage", "Schnell-Notiz", "n", [.control, .option]),
+            ("Bearbeiten", "Als Text einsetzen", "v", [.command, .option, .shift]),
+            ("Karte", "Neuer Rahmen", "g", [.command, .option]),
+            ("Karte", "Neue Tabelle", "", []),
+            ("Karte", "Neuer Zeitstrahl", "", []),
+            ("Karte", "Neues Kanban", "", []),
+            ("Karte", "Neue Mindmap", "", []),
+            ("Karte", "Mindmap-Modus", "m", [.command, .option]),
+            ("Karte", "Ausrichten", "", []),
             ("Bearbeiten", "Widerrufen", "z", [.command]),
             ("Bearbeiten", "Wiederholen", "z", [.command, .shift]),
             ("Bearbeiten", "Ausschneiden", "x", [.command]),
@@ -433,7 +448,9 @@ enum SelfTest {
     /// Jedes SF Symbol, das die App zeigt, gibt es auf diesem macOS (sonst bliebe die Stelle leer).
     /// Die Liste entsteht aus dem Quellcode: grep nach systemImage/systemName.
     private static func symbols() {
-        let names = ["exclamationmark.triangle.fill", "info.circle", "link", "photo", "photo.badge.exclamationmark", "plus",
+        let names = ["rectangle.dashed", "tablecells", "calendar.day.timeline.left", "rectangle.split.3x1", "airplane", "calendar",
+                     "folder", "point.3.connected.trianglepath.dotted", "square.and.pencil", "gearshape", "rectangle.on.rectangle",
+                     "exclamationmark.triangle.fill", "info.circle", "link", "photo", "photo.badge.exclamationmark", "plus",
                      "sidebar.left", "square.on.square", "text.alignleft", "rectangle.split.1x2", "arrow.up.forward.square",
                      "questionmark.square.dashed", "lock.fill", "tray", "tray.fill", "chevron.right", "xmark", "note.text",
                      "arrow.up.right", "scribble.variable", "scribble", "music.note", "play.fill", "pause.fill",
@@ -1917,6 +1934,337 @@ enum SelfTest {
         let card = canvas.card(id)!
         let p = canvas.viewPoint(ofCanvas: CGPoint(x: card.x + 20, y: card.y + card.height - 20))
         return mouse(.rightMouseDown, canvas, p)!
+    }
+
+    // MARK: Ordnen und Denken (S-062 bis S-070)
+
+    private static func structure(_ model: AppModel, _ canvas: BoardCanvasView) async {
+        let home = model.addBoard(rename: false)
+        model.rename(home.uid, to: "Ordnen-Test")
+        model.selectedBoard = home.uid
+        guard await waitFor({ canvas.board?.uid == home.uid }), let undo = canvas.undoManager,
+              let context = canvas.board?.modelContext else {
+            return check("Ordnen-Test: Fläche bereit", false)
+        }
+        canvas.window?.makeFirstResponder(canvas)
+        canvas.setViewport(Viewport(centerX: 400, centerY: 300, zoom: 1))
+        undo.removeAllActions()
+        func settle() async { try? await Task.sleep(for: .milliseconds(30)) }
+        func editorView() -> NSTextView? { canvas.window?.firstResponder as? NSTextView }
+        func type(_ text: String) { editorView().map { $0.insertText(text, replacementRange: $0.selectedRange()) } }
+        func text(_ t: String, _ x: Double, _ y: Double, w: Double = 160, h: Double = 60) -> Card {
+            let card = Card(kind: .text, x: x, y: y, width: w, height: h)
+            card.text = t
+            canvas.insertCard(card)
+            return card
+        }
+        func onCanvas(_ kind: CardKind) -> [Card] {
+            (canvas.board?.cards ?? []).filter { !$0.isDeleted && $0.modelContext != nil && $0.kind == kind && !$0.inInbox }
+        }
+
+        // S-062 Einfügen mit Verstand (eigene Zwischenablage, die echte bleibt unberührt)
+        let pb = NSPasteboard(name: NSPasteboard.Name("pinnwerk-selftest-\(UUID().uuidString)"))
+        func paste(_ string: String, plain: Bool = false) async -> Bool {
+            pb.clearContents()
+            pb.setString(string, forType: .string)
+            return await canvas.insertContents(of: pb, at: CGPoint(x: 400, y: 300), plain: plain)
+        }
+        let tasksBefore = onCanvas(.tasks).count
+        _ = await paste("- Milch\n- [x] Brot\n- Eier")
+        let pastedList = onCanvas(.tasks).first { TaskList.decode($0.items).map(\.text) == ["Milch", "Brot", "Eier"] }
+        check("S-062 Liste wird eine Aufgabenliste", onCanvas(.tasks).count == tasksBefore + 1 && pastedList != nil)
+        check("S-062 Häkchen bleibt erhalten", pastedList.map { TaskList.decode($0.items).map(\.done) } == [false, true, false])
+        await settle()
+        let linksBefore = onCanvas(.link).count
+        _ = await paste("https://example.com/a\nhttps://example.org/b")
+        check("S-062 mehrere Adressen werden Linkkarten", onCanvas(.link).count == linksBefore + 2 && canvas.selection.count == 2)
+        await settle()
+        undo.undo()
+        check("S-062 ⌘Z nimmt alle Linkkarten auf einmal zurück", onCanvas(.link).count == linksBefore)
+        await settle()
+        _ = await paste("Was\tBetrag\nZelt\t120\nKocher\t45")
+        let pastedTable = onCanvas(.table).last
+        check("S-062 Tabulatoren werden eine Tabelle", pastedTable.map { TableData.parse($0.text).rows.count } == 3)
+        await settle()
+        let textsBefore = onCanvas(.text).count
+        _ = await paste("- Nur\n- Text", plain: true)
+        check("S-062 „Als Text einsetzen“ macht eine Textkarte", onCanvas(.text).count == textsBefore + 1 && onCanvas(.tasks).count == tasksBefore + 1)
+        pb.releaseGlobally()
+        canvas.select(Set(canvas.board?.cards.filter { !$0.isDeleted && $0.kind != .arrow }.map(\.uid) ?? []))
+        canvas.deleteSelection()
+        await settle()
+
+        // S-063 Automatisch anordnen
+        let a = text("A", 100, 100), b = text("B", 420, 160), c = text("C", 220, 380)
+        canvas.select([a.uid, b.uid, c.uid])
+        canvas.arrangeSelection(.row)
+        let ordered = [a, b, c].sorted { $0.x < $1.x }
+        check("S-063 „In einer Reihe“ legt die Karten nebeneinander, oben bündig, mit gleichem Abstand",
+              ordered.allSatisfy { $0.y == 100 } && ordered[1].x - (ordered[0].x + ordered[0].width) == Arrange.gap
+              && ordered[2].x - (ordered[1].x + ordered[1].width) == Arrange.gap, "\(ordered.map { ($0.x, $0.y) })")
+        await settle()
+        undo.undo()
+        check("S-063 ⌘Z stellt die alten Plätze wieder her", a.x == 100 && b.x == 420 && c.y == 380)
+        await settle()
+        canvas.select([a.uid])
+        canvas.arrangeSelection(.grid)
+        check("S-063 eine Karte allein: Hinweis statt Änderung", a.x == 100 && model.notice?.contains("mindestens") == true)
+        // Hilfslinien beim Ziehen: Kante von B rastet an der Kante von A ein.
+        canvas.snapping = true
+        canvas.select([])
+        b.x = 420; b.y = 300
+        canvas.refreshLayer(b)
+        let start = CGPoint(x: b.x + 20, y: b.y + 20)
+        let pa = canvas.viewPoint(ofCanvas: start), pb2 = canvas.viewPoint(ofCanvas: CGPoint(x: start.x - (b.x - a.x) + 4, y: start.y))
+        if let e = mouse(.leftMouseDown, canvas, pa) { canvas.mouseDown(with: e) }
+        for i in 1...4 {
+            let t = CGFloat(i) / 4
+            if let e = mouse(.leftMouseDragged, canvas, CGPoint(x: pa.x + (pb2.x - pa.x) * t, y: pa.y)) { canvas.mouseDragged(with: e) }
+        }
+        check("S-063 beim Ziehen erscheint eine Hilfslinie", canvas.guidesVisible)
+        if let e = mouse(.leftMouseUp, canvas, pb2) { canvas.mouseUp(with: e) }
+        check("S-063 die Karte rastet an der Kante der anderen ein", abs(b.x - a.x) < 0.5 && !canvas.guidesVisible, "\(b.x) \(a.x)")
+        await settle()
+        canvas.select([])
+        b.x = 420
+        canvas.refreshLayer(b)
+        drag(canvas, canvasFrom: CGPoint(x: b.x + 20, y: b.y + 20), to: CGPoint(x: a.x + 24, y: b.y + 20), flags: .command)
+        check("S-063 mit ⌘ rastet nichts ein", abs(b.x - (a.x + 4)) < 0.5, "\(b.x)")
+        canvas.snapping = false
+        await settle()
+
+        // S-065 Rahmen
+        canvas.select([a.uid, c.uid])
+        guard let frame = canvas.createFrame(edit: false) else { return check("S-065 Rahmen anlegen", false) }
+        let frameRect = CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height)
+        check("S-065 der Rahmen umschließt die ausgewählten Karten und liegt ganz hinten",
+              frameRect.contains(CGRect(x: a.x, y: a.y, width: a.width, height: a.height))
+              && frameRect.contains(CGRect(x: c.x, y: c.y, width: c.width, height: c.height))
+              && frame.zIndex < min(a.zIndex, b.zIndex, c.zIndex))
+        check("S-065 Mitglieder: die Karten ganz darin", Set(canvas.frameMembers(of: frame.uid)).isSuperset(of: [a.uid, c.uid]))
+        await settle()
+        canvas.select([])
+        let inside = CGPoint(x: frame.x + frame.width - 12, y: frame.y + frame.height - 30)
+        check("S-065 innen trifft man nicht den Rahmen", canvas.topmost(at: inside) != frame.uid)
+        check("S-065 an der Titelzeile fasst man ihn an", canvas.topmost(at: CGPoint(x: frame.x + 40, y: frame.y + 10)) == frame.uid)
+        let ax = a.x, cy = c.y
+        drag(canvas, canvasFrom: CGPoint(x: frame.x + 40, y: frame.y + 10), to: CGPoint(x: frame.x + 140, y: frame.y + 60))
+        check("S-065 ziehen am Titel nimmt die Karten mit", abs(a.x - ax - 100) < 0.5 && abs(c.y - cy - 50) < 0.5, "\(a.x - ax) \(c.y - cy)")
+        check("S-065 der Rahmen bleibt hinten", frame.zIndex < a.zIndex)
+        await settle()
+        undo.undo()
+        check("S-065 ⌘Z legt Rahmen und Karten zurück", abs(a.x - ax) < 0.5 && abs(frame.x - frameRect.minX) < 0.5)
+        await settle()
+        // Auswahlrahmen innen wählt die Karten, nicht den Rahmen.
+        drag(canvas, canvasFrom: CGPoint(x: frame.x + 12, y: frame.y + FrameGeometry.titleHeight + 4),
+             to: CGPoint(x: frame.x + frame.width - 12, y: frame.y + frame.height - 12))
+        check("S-065 Auswahlrahmen im Rahmen wählt nur die Karten darin", canvas.selection.contains(a.uid) && !canvas.selection.contains(frame.uid))
+        canvas.beginEditing(frame.uid)
+        type("Woche 1")
+        canvas.endEditing()
+        check("S-065 Titel des Rahmens", frame.text == "Woche 1" && undo.undoActionName == "Titel bearbeiten")
+        canvas.select([frame.uid])
+        canvas.deleteSelection()
+        check("S-065 Rahmen löschen lässt die Karten liegen", canvas.card(a.uid) != nil && canvas.card(frame.uid) == nil)
+        await settle()
+
+        // S-064 Mindmap
+        canvas.setViewport(Viewport(centerX: 1600, centerY: 300, zoom: 1))
+        guard let root = canvas.createMindmap() else { return check("S-064 Mindmap anlegen", false) }
+        check("S-064 Neue Mindmap: Thema im Bearbeiten, Mindmap-Modus an", canvas.editingID == root.uid && model.mindmapMode)
+        type("Urlaub")
+        editorView()?.doCommand(by: #selector(NSResponder.insertTab(_:)))
+        _ = await waitFor({ canvas.editingID != nil && canvas.editingID != root.uid })
+        let childID = canvas.editingID
+        let child = childID.flatMap { canvas.card($0) }
+        let rootArrows = canvas.arrows.values.filter { $0.fromCard == root.uid }
+        check("S-064 Tab: Kind-Karte rechts mit Pfeil, gleich im Bearbeiten", child != nil && rootArrows.count == 1
+              && rootArrows.first?.toCard == childID && (child?.x ?? 0) > root.x + root.width && root.text == "Urlaub")
+        type("Strand")
+        editorView()?.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        _ = await waitFor({ canvas.editingID != nil && canvas.editingID != childID })
+        let siblingID = canvas.editingID
+        let sibling = siblingID.flatMap { canvas.card($0) }
+        check("S-064 Return: Geschwister-Karte unter der ersten, am selben Elternteil",
+              sibling != nil && canvas.arrows.values.contains { $0.fromCard == root.uid && $0.toCard == siblingID }
+              && (sibling?.y ?? 0) > (child?.y ?? 0) && abs((sibling?.x ?? 0) - (child?.x ?? 1)) < 0.5)
+        let mid = ((child?.y ?? 0) + (sibling.map { $0.y + $0.height } ?? 0)) / 2
+        check("S-064 die Kinder stehen mittig zum Thema", abs(mid - (root.y + root.height / 2)) < 1, "\(mid) \(root.y + root.height / 2)")
+        // ⌥↩ bleibt eine neue Zeile im Text.
+        editorView()?.doCommand(by: #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)))
+        check("S-064 ⌥↩ beginnt eine neue Zeile", canvas.editingID == siblingID && (editorView()?.string.contains("\n") ?? false))
+        canvas.endEditing()
+        await settle()
+        check("S-064 eine leer gelassene Karte verschwindet samt Pfeil",
+              canvas.card(siblingID ?? UUID()) == nil && !canvas.arrows.values.contains { $0.toCard == siblingID })
+        await settle()
+        let undoName = undo.undoActionName
+        undo.undo()
+        check("S-064 ⌘Z nimmt die Kind-Karte samt Pfeil zurück",
+              childID.flatMap { canvas.card($0) } == nil && !canvas.arrows.values.contains { $0.fromCard == root.uid },
+              "\(undoName) child:\(childID.flatMap { canvas.card($0) } != nil) arrows:\(canvas.arrows.values.filter { $0.fromCard == root.uid }.count) next:\(undo.undoActionName)")
+        canvas.setMindmapMode(false)
+        canvas.beginEditing(root.uid)
+        editorView()?.doCommand(by: #selector(NSResponder.insertTab(_:)))
+        await settle()
+        check("S-064 ohne Mindmap-Modus legt Tab keine Karte an", canvas.editingID == root.uid && canvas.arrows.values.allSatisfy { $0.fromCard != root.uid })
+        canvas.endEditing()
+        await settle()
+
+        // S-066 Tabelle
+        canvas.setViewport(Viewport(centerX: 400, centerY: 900, zoom: 1))
+        guard let table = canvas.createStructured(.table) else { return check("S-066 Tabelle anlegen", false) }
+        let parsed = TableData.parse(table.text)
+        check("S-066 neue Tabelle mit Beispiel und Summe", parsed.rows.count == 3 && parsed.formattedSum(1) == "165"
+              && table.height == TableLayout.height(rows: 3, sums: true))
+        if case .table(let shown) = canvas.layers[table.uid]?.content { check("S-066 die Karte zeigt die Tabelle", shown == parsed) }
+        else { check("S-066 die Karte zeigt die Tabelle", false) }
+        await settle()
+        canvas.beginEditing(table.uid)
+        editorView()?.moveToEndOfDocument(nil)
+        type("\nGaskartusche\t8,50")
+        canvas.endEditing()
+        check("S-066 eine Zeile mehr: Karte wächst, Summe stimmt", table.height == TableLayout.height(rows: 4, sums: true)
+              && TableData.parse(table.text).formattedSum(1) == "173,50")
+        await settle()
+        undo.undo()
+        check("S-066 ⌘Z nimmt die Zeile zurück", TableData.parse(table.text).rows.count == 3)
+        await settle()
+
+        // S-067 Zeitstrahl
+        guard let timeline = canvas.createStructured(.timeline, at: CGPoint(x: 900, y: 900)) else { return check("S-067 Zeitstrahl anlegen", false) }
+        if case .timeline(let entries) = canvas.layers[timeline.uid]?.content {
+            check("S-067 Zeitstrahl zeigt die Einträge mit Datum", entries.count == 3 && entries.allSatisfy { $0.date != nil })
+        } else { check("S-067 Zeitstrahl zeigt die Einträge mit Datum", false) }
+        check("S-067 Name im Papierkorb", Trash.kindName(.timeline) == "Zeitstrahl")
+        await settle()
+
+        // S-068 Kanban
+        guard let kanban = canvas.createStructured(.kanban, at: CGPoint(x: 400, y: 1300)) else { return check("S-068 Kanban anlegen", false) }
+        var board = KanbanBoard.parse(kanban.text)
+        check("S-068 neues Kanban mit Offen, Läuft, Fertig", board.lanes.map(\.title) == ["Offen", "Läuft", "Fertig"] && board.lanes[0].items == ["Ideen sammeln"])
+        await settle()
+        let layout = KanbanLayout(board: board, size: CGSize(width: kanban.width, height: kanban.height))
+        let from = layout.items[0][0], target = layout.lanes[2]
+        canvas.select([])
+        drag(canvas, canvasFrom: CGPoint(x: kanban.x + from.midX, y: kanban.y + from.midY),
+             to: CGPoint(x: kanban.x + target.midX, y: kanban.y + target.minY + 60))
+        board = KanbanBoard.parse(kanban.text)
+        check("S-068 ziehen schiebt die Aufgabe nach „Fertig“, die Karte bleibt liegen",
+              board.lanes[0].items.isEmpty && board.lanes[2].items == ["Ideen sammeln"] && kanban.x == 400 - KanbanLayout.size(for: board).width / 2,
+              kanban.text)
+        check("S-068 Schritt heißt „Aufgabe verschieben“", undo.undoActionName == "Aufgabe verschieben")
+        await settle()
+        undo.undo()
+        check("S-068 ⌘Z holt sie zurück", KanbanBoard.parse(kanban.text).lanes[0].items == ["Ideen sammeln"])
+        await settle()
+        canvas.beginEditing(kanban.uid)
+        editorView()?.moveToEndOfDocument(nil)
+        type("\nNeu\nNoch eine\nUnd noch eine")
+        canvas.endEditing()
+        check("S-068 mehr Einträge: Karte wächst mit", kanban.height == KanbanLayout.size(for: KanbanBoard.parse(kanban.text)).height)
+        let copied = CardSnapshot(kanban)
+        check("S-068 Kopieren und Sicherung behalten den Inhalt", copied.kind == .kanban && copied.text == kanban.text)
+        undo.removeAllActions()
+
+        // S-069, S-070 Vorlagen
+        let boardsBefore = model.topBoards().count
+        let travel = model.createBoard(from: .travel)
+        check("S-069 Vorlage „Reiseplanung“ legt ein neues Board an und öffnet es",
+              model.topBoards().count == boardsBefore + 1 && model.selectedBoard == travel.uid && travel.cards.count >= 5)
+        _ = await waitFor({ canvas.board?.uid == travel.uid })
+        check("S-069 die Fläche zeigt Rahmen, Tabelle und Zeitstrahl",
+              [CardKind.frame, .table, .timeline, .tasks].allSatisfy { k in travel.cards.contains { $0.kind == k && canvas.card($0.uid) != nil } })
+        for template in BoardTemplate.allCases where template != .travel { model.createBoard(from: template) }
+        check("S-069 alle fünf Vorlagen", model.topBoards().count == boardsBefore + BoardTemplate.allCases.count)
+        guard let saved = await model.saveBoardAsTemplate(travel, name: "Meine Reise") else { return check("S-070 Board als Vorlage sichern", false) }
+        check("S-070 Vorlage liegt im Testordner für Vorlagen", saved.deletingLastPathComponent().standardizedFileURL.path == Store.templatesURL.standardizedFileURL.path
+              && TemplateFile.list(in: Store.templatesURL).contains { $0.lastPathComponent == saved.lastPathComponent })
+        let fromFile = await model.createBoard(fromFile: saved)
+        check("S-070 aus eigener Vorlage entsteht ein neues Board mit denselben Karten",
+              fromFile != nil && fromFile?.uid != travel.uid && fromFile?.cards.count == travel.cards.count && model.selectedBoard == fromFile?.uid)
+        let again = await model.saveBoardAsTemplate(travel, name: "Meine Reise")
+        check("S-070 gleicher Name: die neue Vorlage bekommt eine Zahl", again?.lastPathComponent == "Meine Reise 2.pinnwerk-vorlage")
+        model.removeTemplate(saved)
+        if let again { model.removeTemplate(again) }
+        check("S-070 Vorlage entfernen", TemplateFile.list(in: Store.templatesURL).isEmpty)
+        _ = context
+    }
+
+    // MARK: Schneller erfassen (S-071 bis S-073)
+
+    private static func capture(_ model: AppModel, _ canvas: BoardCanvasView) async {
+        let home = model.addBoard(rename: false)
+        model.rename(home.uid, to: "Erfassen-Test")
+        model.selectedBoard = home.uid
+        guard await waitFor({ canvas.board?.uid == home.uid }) else { return check("Erfassen-Test: Fläche bereit", false) }
+        func inbox() -> [Card] { home.cards.filter { !$0.isDeleted && $0.inInbox }.sorted { $0.order < $1.order } }
+
+        // S-071 Schnell-Notiz
+        check("S-071 Testläufe melden kein globales Kürzel an", !QuickNote.shared.registered && !QuickNote.enabled)
+        QuickNote.shared.model = model
+        QuickNote.shared.show()
+        check("S-071 das Fenster erscheint über allem", QuickNote.shared.panel?.isVisible == true && QuickNote.shared.panel?.level == .floating)
+        QuickNote.shared.save("Idee für morgen")
+        check("S-071 die Notiz liegt in „Unsortiert“ des gezeigten Boards, das Fenster ist zu",
+              inbox().last?.text == "Idee für morgen" && QuickNote.shared.panel?.isVisible != true)
+        QuickNote.shared.toggle()
+        QuickNote.shared.toggle()
+        check("S-071 das Kürzel öffnet und schließt", QuickNote.shared.panel?.isVisible != true)
+        model.addToInbox(text: "https://example.com/seite")
+        check("S-071 eine Adresse wird eine Linkkarte", inbox().last?.kind == .link && inbox().last?.linkURL == "https://example.com/seite")
+        check("S-071 leere Notiz wird nicht abgelegt", model.addToInbox(text: "   ") == nil)
+
+        // S-072 Teilen-Menü: was die Erweiterung ablegt, holt die App ab.
+        let share = NSPasteboard(name: ShareInbox.pasteboardName)
+        share.clearContents()
+        let link = NSPasteboardItem()
+        link.setString("https://example.org/artikel", forType: .URL)
+        link.setString("Ein Artikel", forType: NSPasteboard.PasteboardType("public.url-name"))
+        let note = NSPasteboardItem()
+        note.setString("Markierter Text aus Safari", forType: .string)
+        let picture = NSPasteboardItem()
+        if let tiff = NSImage(size: NSSize(width: 40, height: 20), flipped: false, drawingHandler: { r in
+            NSColor.systemOrange.setFill(); r.fill(); return true
+        }).tiffRepresentation { picture.setData(tiff, forType: .tiff) }
+        share.writeObjects([link, note, picture])
+        let before = inbox().count
+        ShareInbox.handle(URL(string: "pinnwerk://share")!, model: model)
+        let added = inbox().suffix(3)
+        check("S-072 geteilter Link, Text und Bild landen in „Unsortiert“", inbox().count == before + 3
+              && added.map(\.kind) == [.link, .text, .image] && added.first?.linkTitle == "Ein Artikel",
+              "\(added.map(\.kindRaw))")
+        check("S-072 das Bild wurde als eigene Datei übernommen", added.last.map { model.images.exists($0.imageFile) } == true)
+        check("S-072 die Ablage ist danach leer", (share.pasteboardItems ?? []).isEmpty)
+        ShareInbox.handle(URL(string: "pinnwerk://note?text=Aus%20einem%20Skript")!, model: model)
+        check("S-072 pinnwerk://note legt eine Notiz ab", inbox().last?.text == "Aus einem Skript")
+        share.releaseGlobally()
+
+        // S-073 Kurzbefehle
+        let add = AddNoteIntent()
+        add.text = "Per Kurzbefehl"
+        _ = try? await add.perform()
+        check("S-073 „Notiz anlegen“ legt die Notiz in „Unsortiert“", inbox().last?.text == "Per Kurzbefehl")
+        let other = model.addBoard(rename: false)
+        model.rename(other.uid, to: "Ziel")
+        let addTo = AddNoteIntent()
+        addTo.text = "Ins Ziel"
+        addTo.board = BoardEntity(id: other.uid, name: other.name)
+        _ = try? await addTo.perform()
+        check("S-073 mit Board: landet dort", other.cards.contains { $0.inInbox && $0.text == "Ins Ziel" })
+        let open = OpenBoardIntent()
+        open.board = BoardEntity(id: home.uid, name: home.name)
+        _ = try? await open.perform()
+        check("S-073 „Board öffnen“ zeigt das Board", model.selectedBoard == home.uid)
+        let suggested = (try? await BoardQuery().suggestedEntities()) ?? []
+        check("S-073 Kurzbefehle bieten alle Boards an", Set(suggested.map(\.id)) == Set(model.topBoards().map(\.uid)))
+        let found = (try? await BoardQuery().entities(matching: "erfassen")) ?? []
+        check("S-073 Suche nach Namen", found.map(\.id) == [home.uid])
+        let empty = AddNoteIntent()
+        empty.text = "  "
+        let failed: Bool
+        do { _ = try await empty.perform(); failed = false } catch { failed = true }
+        check("S-073 leere Notiz meldet einen Fehler", failed)
     }
 
     // MARK: Hilfen

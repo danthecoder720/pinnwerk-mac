@@ -14,7 +14,8 @@ extension BoardCanvasView {
     /// Die Karten, wie sie jetzt sind. Fehlt eine, steht nil da.
     func snapshot(_ ids: some Sequence<UUID>) -> [UUID: CardSnapshot?] {
         var result: [UUID: CardSnapshot?] = [:]
-        for id in ids { result[id] = (cards[id] ?? arrows[id]).map(CardSnapshot.init) }
+        // .some(...) statt einer Zuweisung von nil: die würde den Eintrag löschen statt „fehlt“ zu sagen.
+        for id in ids { result[id] = .some((cards[id] ?? arrows[id]).map(CardSnapshot.init)) }
         return result
     }
 

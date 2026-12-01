@@ -68,6 +68,10 @@ enum SeedData {
         insertCreative(model: model, sortIndex: boards.count)
         insertPlanning(model: model, sortIndex: boards.count + 1)
         insertDesign(model: model, sortIndex: boards.count + 2)
+        // Ordnen und Denken (S-064 bis S-069): zwei Boards aus den eingebauten Vorlagen.
+        _ = BoardTemplate.project.insert(into: context, sortIndex: boards.count + 3)
+        _ = BoardTemplate.mindmap.insert(into: context, sortIndex: boards.count + 4)
+        _ = BoardTemplate.travel.insert(into: context, sortIndex: boards.count + 5)
         try? context.save()
         insertTrash(model: model)
         try? context.save()

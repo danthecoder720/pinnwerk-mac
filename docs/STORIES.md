@@ -920,6 +920,171 @@ Status: done
 
 ---
 
+## Ordnen und Denken, schneller erfassen (nach „Gestalten“)
+
+### S-062 Einfügen mit Verstand
+Als Nutzer setze ich Text ein und bekomme die passende Karte: Zeilen werden eine Aufgabenliste, Links Linkkarten, Tabellen eine Tabellenkarte, Bilder Bildkarten.
+Screens: board-karten
+Acceptance:
+- [unit] Mehrere kurze Zeilen (bis 60 Zeichen, keine Sätze) oder Zeilen mit Aufzählungszeichen, Nummern oder Kästchen („[x]“ ist abgehakt) werden Aufgaben; lange Absätze bleiben Text; nur Links (bis 20) werden Linkkarten; Zeilen mit Tabulatoren werden eine Tabelle.
+- [self] ⌘V legt die passende Karte an, ein Schritt zum Widerrufen; mehrere Links werden mehrere Linkkarten.
+- [self] Bearbeiten ▸ „Als Text einsetzen“ (⌥⇧⌘V) legt immer eine Textkarte an.
+UX:
+- Flow: ⌘V auf der Fläche → passende Karte, ausgewählt → ⌘Z widerruft; wer Text will: ⌥⇧⌘V
+- Surface: inline auf der Fläche
+- Words: „Als Text einsetzen“, Widerrufen „Einsetzen“
+Status: done
+
+### S-063 Automatisch anordnen und Hilfslinien
+Als Nutzer richte ich eine Auswahl als Raster, Reihe oder Stapel aus, gleiche Abstände an und sehe beim Ziehen Hilfslinien.
+Screens: board-karten
+Acceptance:
+- [unit] Raster, Reihe, Stapel, links/oben ausrichten, waagerecht/senkrecht verteilen ergeben die erwarteten Positionen; Einrasten findet Kanten und Mitten bis 6 Bildschirmpunkte entfernt.
+- [self] Anordnen ist ein Schritt zum Widerrufen mit dem Namen der Anordnung; ein Rahmen nimmt seine Karten mit.
+- [self] Beim Ziehen rastet die Karte an Kanten und Mitten anderer Karten ein, Hilfslinien zeigen es; ⌘ beim Ziehen schaltet das Einrasten ab.
+UX:
+- Flow: Auswahl → Anordnen ▸ Ausrichten ▸ … oder Kontextmenü → sofort angeordnet → ⌘Z widerruft
+- Surface: Menü und Kontextmenü (Befehl auf die Auswahl); Hilfslinien inline beim Ziehen
+- Words: „Ausrichten“, „Als Raster“, „In einer Reihe“, „Untereinander“, „Links ausrichten“, „Oben ausrichten“, „Waagerecht verteilen“, „Senkrecht verteilen“
+Status: done
+
+### S-064 Mindmap-Modus
+Als Nutzer lege ich mit Tab eine Kind-Karte und mit Return eine Geschwister-Karte an; Pfeile und Anordnung kommen von selbst.
+Screens: mindmap
+Acceptance:
+- [snap] Thema links, Gedanken rechts daneben, mittig zum Thema, mit Pfeilen in der Farbe des Themas; unten der Hinweis zu Tab, Return und ⌥↩.
+- [self] „Neue Mindmap“ legt ein Thema an und schaltet den Modus ein; Tab legt eine Kind-Karte mit Pfeil an, Return eine Geschwister-Karte, beide gleich im Bearbeiten.
+- [self] ⌥↩ beginnt eine neue Zeile; eine leer gelassene Karte verschwindet samt Pfeil, die Geschwister rücken zurück; ⌘Z nimmt eine Kind-Karte samt Pfeil zurück.
+- [self] Ohne Mindmap-Modus legt Tab keine Karte an.
+- [unit] Die Anordnung stellt Kinder rechts vom Elternteil untereinander, mittig zu ihm, ohne Überlappung.
+UX:
+- Flow: Karte ▸ Neue Mindmap oder Darstellung ▸ Mindmap-Modus (⌥⌘M) → tippen → Tab / Return → Esc beendet
+- Surface: inline auf der Fläche, Hinweis unten
+- Words: „Neue Mindmap“, „Mindmap-Modus“, Hinweis „Mindmap: Tab legt eine Kind-Karte an, Return eine Geschwister-Karte, ⌥↩ eine neue Zeile.“
+Status: done
+
+### S-065 Rahmen um Karten
+Als Nutzer ziehe ich einen farbigen Rahmen um Karten; die Karten bewegen sich mit dem Rahmen.
+Screens: rahmen-tabelle
+Acceptance:
+- [snap] Getönte, deckende Fläche mit Rand in der Farbe und Titel oben links; kein Schatten; liegt hinter den Karten.
+- [self] „Neuer Rahmen“ (⌥⌘G) umschließt die Auswahl und liegt ganz hinten; Mitglieder sind die Karten ganz darin.
+- [self] Fassen nur an Titelzeile oder Rand; innen wählt ein Auswahlrahmen die Karten, nicht den Rahmen; ziehen nimmt die Karten mit; ⌘Z legt alles zurück.
+- [self] Rahmen löschen lässt die Karten liegen; der Titel lässt sich bearbeiten.
+UX:
+- Flow: Karten wählen → Karte ▸ Neuer Rahmen → Titel tippen → Rahmen am Titel ziehen
+- Surface: inline auf der Fläche
+- Words: „Rahmen“, „Neuer Rahmen“, Widerrufen „Neuer Rahmen“, „Titel bearbeiten“
+Status: done
+
+### S-066 Tabellen-Karte
+Als Nutzer lege ich eine kleine Tabelle an; Spalten mit Zahlen bekommen eine Summe.
+Screens: rahmen-tabelle
+Acceptance:
+- [snap] Kopfzeile, Linien zwischen Zeilen und Spalten, Zahlen rechtsbündig, fette Summenzeile.
+- [unit] Zahlen wie „1.234,50 €“, „-3“, „12 %“ werden erkannt; die Summe behält Einheit und Nachkommastellen; Spalten mit Text bekommen keine Summe.
+- [self] Eine Zeile mehr lässt die Karte wachsen und die Summe stimmt; ⌘Z nimmt sie zurück; eine leer gelassene neue Tabelle verschwindet.
+UX:
+- Flow: Karte ▸ Neue Tabelle → bearbeiten: eine Zeile pro Reihe, Tab trennt Spalten → Esc beendet
+- Surface: inline auf der Fläche (Text in fester Breite beim Bearbeiten)
+- Words: „Tabelle“, „Neue Tabelle“, „Summe“
+Status: done
+
+### S-067 Zeitstrahl-Karte
+Als Nutzer trage ich Daten mit Text ein und sehe sie als Punkte auf einer Linie.
+Screens: struktur, rahmen-tabelle
+Acceptance:
+- [snap] Punkte nach Datum verteilt, Beschriftung abwechselnd oben und unten, Datum in der Akzentfarbe.
+- [unit] „15.12.“, „15.12.2026“, „2026-12-15“ und „15. Dez.“ / „15. Dezember 2026“ werden erkannt; Zeilen ohne Datum liegen zwischen ihren Nachbarn.
+- [self] Der Zeitstrahl zeigt die Einträge; gelöscht heißt er im Papierkorb „Zeitstrahl“.
+UX:
+- Flow: Karte ▸ Neuer Zeitstrahl → eine Zeile pro Termin: Datum, dann Text → Esc beendet
+- Surface: inline auf der Fläche
+- Words: „Zeitstrahl“, „Neuer Zeitstrahl“
+Status: done
+
+### S-068 Kanban-Karte
+Als Nutzer schiebe ich Aufgaben in einer Karte mit den Spalten „Offen / Läuft / Fertig“ per Ziehen weiter.
+Screens: struktur
+Acceptance:
+- [snap] Drei Spalten mit Titel und Anzahl, Aufgaben als kleine Kärtchen.
+- [self] Ziehen schiebt eine Aufgabe in eine andere Spalte, die Karte selbst bleibt liegen; Schritt „Aufgabe verschieben“; ⌘Z holt sie zurück.
+- [self] Mehr Einträge lassen die Karte wachsen; Kopieren und Sicherung behalten den Inhalt.
+- [unit] Text mit „# Spalte“ und Einträgen wird gelesen und unverändert zurückgeschrieben; Verschieben innerhalb und zwischen Spalten.
+UX:
+- Flow: Karte ▸ Neues Kanban → Aufgabe ziehen → loslassen in der Zielspalte; Bearbeiten: „# Spalte“ und eine Aufgabe pro Zeile
+- Surface: inline auf der Fläche
+- Words: „Kanban“, „Neues Kanban“, „Offen“, „Läuft“, „Fertig“, Widerrufen „Aufgabe verschieben“
+Status: done
+
+### S-069 Neues Board aus Vorlage
+Als Nutzer lege ich ein Board aus einer fertigen Vorlage an: Reiseplanung, Wochenplan, Moodboard, Projekt, Mindmap.
+Screens: vorlagen, struktur, rahmen-tabelle, mindmap
+Acceptance:
+- [snap] Dialog mit „Mitgeliefert“ (Symbol, Name, Beschreibung) und „Eigene Vorlagen“; leer erklärt ein Satz, wie man eine anlegt.
+- [self] Jede der fünf Vorlagen legt ein neues Board an und öffnet es; die Karten passen in den Ausschnitt.
+- [unit] Jede Vorlage enthält die versprochenen Karten; Daten im Zeitstrahl liegen in der Zukunft; die Tabelle rechnet.
+UX:
+- Flow: Ablage ▸ Neues Board aus Vorlage … (⌥⇧⌘N) → Vorlage wählen → „Erstellen“ oder Doppelklick → Board offen; Esc bricht ab
+- Surface: Sheet (eine kurze Wahl, bevor es weitergeht)
+- Words: „Neues Board aus Vorlage …“, „Mitgeliefert“, „Eigene Vorlagen“, „Erstellen“, „Vorlagen-Ordner zeigen“
+Status: done
+
+### S-070 Board als Vorlage sichern
+Als Nutzer sichere ich ein eigenes Board als Vorlage und lege später neue Boards daraus an.
+Screens: vorlagen
+Acceptance:
+- [self] Die Vorlage liegt als Datei „.pinnwerk-vorlage“ im Ordner „Vorlagen“ (im Test in einem eigenen Testordner); gleicher Name bekommt eine Zahl.
+- [self] Aus der eigenen Vorlage entsteht ein neues Board mit denselben Karten, Bildern und Unterboards; Entfernen legt die Datei in den Papierkorb des Mac.
+- [unit] Verknüpfungen nach außen fallen weg, „Unsortiert“ wird geleert; die Datei lässt sich lesen und wieder anlegen.
+UX:
+- Flow: Ablage ▸ Board als Vorlage sichern … → Hinweis mit Namen → später im Vorlagen-Dialog unter „Eigene Vorlagen“; Rechtsklick „Entfernen“
+- Surface: Hinweis unten (keine Eingabe nötig; Name ist der Board-Name)
+- Words: „Board als Vorlage sichern …“, „Eigene Vorlagen“, „Entfernen“
+Status: done
+
+### S-071 Schnell-Notiz von überall
+Als Nutzer drücke ich ⌃⌥N in jeder App, tippe eine Notiz und sie landet in „Unsortiert“.
+Screens: schnell-notiz
+Acceptance:
+- [snap] Kleines Fenster über allem mit Feld und Hinweis, wohin die Notiz geht; nur der Knopf zum Schließen.
+- [self] Return legt die Notiz in „Unsortiert“ des gezeigten Boards und schließt; eine Adresse wird eine Linkkarte; leer wird nichts abgelegt; Esc schließt.
+- [self] Testläufe melden kein globales Kürzel an.
+- [manual] ⌃⌥N in einer anderen App öffnet das Fenster, ohne Pinnwerk nach vorne zu holen; Einstellungen ▸ Allgemein schaltet das Kürzel ab.
+UX:
+- Flow: ⌃⌥N (oder Ablage ▸ Schnell-Notiz) → tippen → Return legt ab, Hinweis „In „Unsortiert“ von „…“ gelegt“; Esc schließt
+- Surface: Panel (Eingabe, die man in jeder App braucht, ohne die Arbeit zu verlassen)
+- Words: „Schnell-Notiz“, „Was möchtest du festhalten?“
+Status: done
+
+### S-072 An Pinnwerk senden (Teilen-Menü)
+Als Nutzer teile ich aus Safari, Fotos oder Finder direkt an Pinnwerk.
+Screens: –
+Acceptance:
+- [self] Geteilter Link, Text und Bild landen in „Unsortiert“; das Bild wird als eigene Datei übernommen; die Ablage ist danach leer.
+- [self] pinnwerk://note?text=… legt eine Notiz ab.
+- [manual] „An Pinnwerk senden“ steht im Teilen-Menü (falls nicht: in den Systemeinstellungen unter Erweiterungen einschalten, Knopf in Einstellungen ▸ Allgemein); ein Link aus Safari wird eine Linkkarte.
+UX:
+- Flow: Teilen ▸ Pinnwerk → Pinnwerk zeigt „1 Karte in „Unsortiert“ gelegt“
+- Surface: Teilen-Erweiterung des Systems, ohne eigenes Fenster
+- Words: „An Pinnwerk senden …“
+Status: done
+
+### S-073 Kurzbefehle und Siri
+Als Nutzer lege ich in der Kurzbefehle-App oder per Siri eine Notiz an oder öffne ein Board.
+Screens: –
+Acceptance:
+- [self] „Notiz anlegen“ legt die Notiz in „Unsortiert“, mit Board dort; leer meldet einen Fehler.
+- [self] „Board öffnen“ zeigt das Board; Kurzbefehle bieten alle Boards an, die Suche findet sie nach Namen.
+- [manual] Die Aktionen stehen in der Kurzbefehle-App unter Pinnwerk; „Notiz in Pinnwerk anlegen“ funktioniert mit Siri.
+UX:
+- Flow: Kurzbefehle ▸ Pinnwerk ▸ Notiz anlegen / Board öffnen
+- Surface: Kurzbefehle-App und Siri
+- Words: „Notiz anlegen“, „Board öffnen“, „Pinnwerk ist noch nicht bereit. Versuche es gleich noch einmal.“
+Status: done
+
+---
+
 ## Abdeckung des Briefs
 
 | Brief / Version 1 | Stories |
@@ -940,6 +1105,7 @@ Status: done
 | Stifte (Phase 10b) | S-044 – S-046 |
 | Vorschau und Audio (Phase 10c) | S-047 – S-049 |
 | Planen (Phase 11) | S-050 – S-053 |
+| Ordnen und Denken, schneller erfassen | S-062 – S-073 |
 
 ## Testdaten (Seed)
 Die Snapshot-Seiten zeigen nur, was die Stories erlauben: Boards mit Namen,
@@ -949,7 +1115,8 @@ Kartenfarben, Pfeile und Boards mit Farbe und Symbol (Board „Wochenende am See
 Striche mit allen drei Stiften (Kreis, Sonne, Wellen, Leuchtstift); ab Phase 10c eine Linkkarte
 mit Vorschaubild, eine Audiokarte (erzeugter Ton) und eine Spotify-Karte; seit „Gestalten“
 das Board „Ideenwand“ (Karo auf Hellblau, vier Formen, drei Sticker, Karten in Handschrift,
-Serif und Mono) und ein Hintergrundbild auf „Lesestoff“. Keine Tags,
+Serif und Mono) und ein Hintergrundbild auf „Lesestoff“; seit „Ordnen und Denken“ die Boards
+„Projekt“, „Mindmap“ und „Reiseplanung“ aus den eingebauten Vorlagen. Keine Tags,
 denn die kann man noch nicht anlegen.
 
 ## Später

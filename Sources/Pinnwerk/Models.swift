@@ -30,6 +30,10 @@ final class AppModel {
     }
     /// Werkzeug „Stift“ ist an: Ziehen zeichnet oder radiert (S-044, S-045).
     var drawMode = false
+    /// Mindmap-Modus (S-064): Beim Bearbeiten legt Tab eine Kind-Karte an, Return eine Geschwister-Karte.
+    var mindmapMode = false {
+        didSet { MenuState.shared.update(mindmapMode: mindmapMode) }
+    }
     /// Phase 11: Informationsbereich rechts (⌥⌘I), die ausgewählten Karten für ihn und die
     /// Farbe der zuletzt angelegten Farbkarte.
     var inspectorOpen: Bool = Store.isOverridden ? false : UserDefaults.standard.bool(forKey: "inspectorOpen") {
@@ -83,6 +87,9 @@ final class AppModel {
     var importPhase: ImportPhase?
     /// Sheet „Papierkorb“ offen (S-055); steigt bei jeder Änderung am Papierkorb.
     var trashOpen = false
+    /// Sheet „Neues Board aus Vorlage“ (S-069); steigt, wenn eigene Vorlagen dazukommen oder gehen.
+    var templatesOpen = false
+    var templatesVersion = 0
     var trashVersion = 0
     /// Zählt Änderungen am Board-Hintergrund (S-058), damit der Informationsbereich neu zeichnet.
     var backgroundVersion = 0
@@ -337,6 +344,8 @@ final class MenuState: ObservableObject {
     /// Werkzeug „Stift“ ist an (Häkchen bei „Zeichnen“).
     @Published private(set) var drawMode = false
     func update(drawMode: Bool) { if self.drawMode != drawMode { self.drawMode = drawMode } }
+    @Published private(set) var mindmapMode = false
+    func update(mindmapMode: Bool) { if self.mindmapMode != mindmapMode { self.mindmapMode = mindmapMode } }
     @Published private(set) var inspectorOpen = false
     func update(inspectorOpen: Bool) { if self.inspectorOpen != inspectorOpen { self.inspectorOpen = inspectorOpen } }
 }

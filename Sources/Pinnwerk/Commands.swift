@@ -15,12 +15,19 @@ struct PinnwerkCommands: Commands {
     let arrowMode: Bool
     let drawMode: Bool
     let inspectorOpen: Bool
+    let mindmapMode: Bool
 
     var body: some Commands {
         SidebarCommands()
         CommandGroup(replacing: .newItem) {
             Button("Neues Board") { model.addBoard() }
                 .keyboardShortcut("n")
+            Button("Neues Board aus Vorlage …") { model.templatesOpen = true }
+                .keyboardShortcut("n", modifiers: [.command, .option, .shift])
+            Button("Board als Vorlage sichern …") { Task { await model.saveBoardAsTemplate() } }
+                .disabled(!hasBoard)
+            Button("Schnell-Notiz") { QuickNote.shared.show() }
+                .keyboardShortcut("n", modifiers: [.control, .option])
             Button("Board umbenennen") { model.renamingBoard = model.selectedBoard }
                 .disabled(!hasBoard)
             Button("Board löschen …") { model.askToDelete(model.selectedBoard) }
@@ -41,6 +48,8 @@ struct PinnwerkCommands: Commands {
         CommandGroup(after: .pasteboard) {
             Button("Duplizieren") { NSApp.sendAction(#selector(BoardCanvasView.duplicate(_:)), to: nil, from: nil) }
                 .keyboardShortcut("d")
+            Button("Als Text einsetzen") { NSApp.sendAction(#selector(BoardCanvasView.pasteAsText(_:)), to: nil, from: nil) }
+                .keyboardShortcut("v", modifiers: [.command, .option, .shift])
                 .disabled(!hasSelection)
         }
         CommandMenu("Karte") {
@@ -73,6 +82,17 @@ struct PinnwerkCommands: Commands {
             .disabled(!hasBoard)
             Button("Neuer Sticker") { model.canvas?.use(.sticker) }
                 .disabled(!hasBoard)
+            Button("Neuer Rahmen") { model.canvas?.createFrame() }
+                .keyboardShortcut("g", modifiers: [.command, .option])
+                .disabled(!hasBoard)
+            Button("Neue Tabelle") { model.canvas?.createStructured(.table) }
+                .disabled(!hasBoard)
+            Button("Neuer Zeitstrahl") { model.canvas?.createStructured(.timeline) }
+                .disabled(!hasBoard)
+            Button("Neues Kanban") { model.canvas?.createStructured(.kanban) }
+                .disabled(!hasBoard)
+            Button("Neue Mindmap") { model.canvas?.createMindmap() }
+                .disabled(!hasBoard)
             Button("Bild hinzufügen …") { model.canvas?.chooseImages() }
                 .keyboardShortcut("b", modifiers: [.command, .shift])
                 .disabled(!hasBoard)
@@ -98,6 +118,9 @@ struct PinnwerkCommands: Commands {
             Button("Mit Pfeil verbinden") { model.canvas?.connectSelection() }
                 .keyboardShortcut("j", modifiers: [.command, .shift])
                 .disabled(!hasSelection)
+            Toggle("Mindmap-Modus", isOn: Binding(get: { mindmapMode }, set: { model.canvas?.setMindmapMode($0) }))
+                .keyboardShortcut("m", modifiers: [.command, .option])
+                .disabled(!hasBoard)
             Menu("Farbe") {
                 Button("Ohne Farbe") { model.canvas?.setColor(nil) }
                 ForEach(CardColor.allCases, id: \.self) { color in
@@ -130,6 +153,12 @@ struct PinnwerkCommands: Commands {
                 Button("Nach hinten legen") { model.canvas?.arrange(.backward) }
                 Button("Ganz nach vorne") { model.canvas?.arrange(.front) }
                 Button("Ganz nach hinten") { model.canvas?.arrange(.back) }
+            }
+            .disabled(!hasSelection)
+            Menu("Ausrichten") {
+                ForEach(Arrange.Mode.allCases, id: \.self) { mode in
+                    Button(mode.title) { model.canvas?.arrangeSelection(mode) }
+                }
             }
             .disabled(!hasSelection)
             Button(selectionLocked ? "Fixierung lösen" : "Position fixieren") { model.canvas?.toggleLock() }

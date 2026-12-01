@@ -116,6 +116,17 @@ verwendet Pinnwerk Apples deutsche Standardwörter.
 | Emoji ändern … | Das Emoji eines Stickers wählen | Sticker bearbeiten |
 | Form / Neue Form | Karte in Kreis-, Rechteck-, Wolken- oder Sprechblasenform mit Text darin | Figur, Shape |
 | Schrift | Standard, Handschrift, Serif oder Mono für den Text einer Karte | Font, Schriftart (nur im Fließtext) |
+| Rahmen | Farbige Fläche mit Titel hinter Karten; Karten ganz darin bewegen sich mit | Gruppe, Bereich, Section |
+| Tabelle | Karte mit Zeilen und Spalten; Zahlenspalten bekommen eine Summe | Grid, Raster |
+| Zeitstrahl | Karte mit Terminen als Punkte auf einer Linie | Timeline, Zeitleiste |
+| Kanban | Karte mit Spalten (Offen, Läuft, Fertig), Aufgaben per Ziehen weiterschieben | Board (das ist etwas anderes), Taskboard |
+| Mindmap / Mindmap-Modus | Thema mit Gedanken als Äste; im Modus legt Tab eine Kind-Karte, Return eine Geschwister-Karte an | Gedankenkarte |
+| Ausrichten | Auswahl als Raster, Reihe, untereinander anordnen oder Abstände angleichen | Anordnen (Menü), Layout |
+| Hilfslinien | Linien beim Ziehen, wenn eine Kante oder Mitte an einer anderen einrastet | Führungslinien, Guides |
+| Vorlage | Fertiges Board zum Anlegen neuer Boards; mitgeliefert oder eigene | Template, Muster (das ist der Hintergrund) |
+| Schnell-Notiz | Kleines Fenster über allen Apps (⌃⌥N); die Notiz landet in „Unsortiert“ | Quick Note, Schnellerfassung |
+| An Pinnwerk senden | Eintrag im Teilen-Menü anderer Apps | Share Extension, Teilen-Erweiterung (nur in der Doku) |
+| Als Text einsetzen | Einsetzen ohne Erkennen von Listen, Links oder Tabellen | Unformatiert einsetzen |
 
 ## Schreibregeln
 - Deutsch: Knöpfe und Menüs in normaler deutscher Schreibung, keine englische Großschreibung jedes Wortes.

@@ -134,6 +134,9 @@ extension AppModel {
 struct SettingsView: View {
     var body: some View {
         TabView {
+            Tab("Allgemein", systemImage: "gearshape") {
+                GeneralSettings()
+            }
             Tab("Sicherung", systemImage: "externaldrive.badge.timemachine") {
                 BackupSettings()
             }
@@ -141,6 +144,36 @@ struct SettingsView: View {
         .frame(width: 560)
         .fitsContent()
         .noInitialFocus()
+    }
+}
+
+/// Tab „Allgemein“: Schnell-Notiz (S-071) und Teilen-Menü (S-072).
+struct GeneralSettings: View {
+    @State private var quickNote = QuickNote.enabled
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Schnell-Notiz mit \(QuickNote.shortcutText)", isOn: $quickNote)
+                    .onChange(of: quickNote) { QuickNote.enabled = quickNote }
+            } footer: {
+                Text("Das Kürzel öffnet von jeder App aus ein kleines Fenster. Der Text landet in „Unsortiert“ des zuletzt gezeigten Boards.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Section {
+                LabeledContent("Teilen-Menü") {
+                    Button("Erweiterungen öffnen …") {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.ExtensionsPreferences")!)
+                    }
+                }
+            } footer: {
+                Text("„An Pinnwerk senden“ erscheint im Teilen-Menü von Safari, Fotos und dem Finder. Falls nicht, schalte es in den Systemeinstellungen unter Erweiterungen ein.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 

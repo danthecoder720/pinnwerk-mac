@@ -89,6 +89,8 @@ public enum Trash {
             switch card.kind {
             case .link: raw = card.linkTitle.isEmpty ? card.linkURL : card.linkTitle
             case .tasks: raw = TaskList.decode(card.items).first?.text ?? ""
+            case .kanban: raw = ""
+            case .table: raw = card.text.replacingOccurrences(of: "\t", with: " · ")
             default: raw = card.text
             }
             let line = raw.split(whereSeparator: \.isNewline).first.map(String.init)?
@@ -113,6 +115,10 @@ public enum Trash {
         case .swatch: "Farbkarte"
         case .sticker: "Sticker"
         case .shape: "Form"
+        case .frame: "Rahmen"
+        case .table: "Tabelle"
+        case .timeline: "Zeitstrahl"
+        case .kanban: "Kanban"
         }
     }
 

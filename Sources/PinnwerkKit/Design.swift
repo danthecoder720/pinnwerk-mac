@@ -45,7 +45,7 @@ public enum CardFont: String, CaseIterable, Sendable {
     public static func named(_ raw: String) -> CardFont { CardFont(rawValue: raw) ?? .system }
 
     /// Karten, deren Text eine eigene Schrift haben kann.
-    public static func applies(to kind: CardKind) -> Bool { [.text, .shape, .column, .tasks].contains(kind) }
+    public static func applies(to kind: CardKind) -> Bool { [.text, .shape, .column, .tasks, .timeline, .kanban].contains(kind) }
 }
 
 /// Form einer Formkarte (S-060).

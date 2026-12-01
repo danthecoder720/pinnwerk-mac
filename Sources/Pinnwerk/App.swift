@@ -26,6 +26,7 @@ struct PinnwerkApp: App {
                 .themed()
                 .overlay { if GridOverlay.enabled { GridOverlay() } }
                 .frame(minWidth: 760, minHeight: 480)
+                .onOpenURL { ShareInbox.handle($0, model: model) }
         }
         .modelContainer(model.container)
         .defaultSize(width: 1100, height: 720)
@@ -33,7 +34,7 @@ struct PinnwerkApp: App {
         .commands { PinnwerkCommands(model: model, hasBoard: menu.hasBoard, selectedLink: menu.selectedLink,
                                             hasSelection: menu.hasSelection, selectionLocked: menu.selectionLocked,
                                             canGoUp: menu.canGoUp, arrowMode: menu.arrowMode, drawMode: menu.drawMode,
-                                            inspectorOpen: menu.inspectorOpen) }
+                                            inspectorOpen: menu.inspectorOpen, mindmapMode: menu.mindmapMode) }
         Settings {
             SettingsView()
                 .environment(model)

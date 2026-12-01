@@ -232,6 +232,10 @@ private struct InboxRow: View {
         case .swatch: "paintpalette"
         case .sticker: "face.smiling"
         case .shape: ShapeKind.named(card.shape).symbol
+        case .frame: "rectangle.dashed"
+        case .table: "tablecells"
+        case .timeline: "calendar.day.timeline.left"
+        case .kanban: "rectangle.split.3x1"
         }
     }
 
@@ -249,6 +253,10 @@ private struct InboxRow: View {
         case .swatch: card.text.isEmpty ? card.swatch : card.text
         case .sticker: "Sticker \(card.text)"
         case .shape: card.text.split(separator: "\n").first.map(String.init) ?? ShapeKind.named(card.shape).title
+        case .frame: card.text.isEmpty ? "Rahmen" : card.text
+        case .table: card.text.split(separator: "\n").first.map { $0.replacingOccurrences(of: "\t", with: " · ") } ?? "Tabelle"
+        case .timeline: card.text.split(separator: "\n").first.map(String.init) ?? "Zeitstrahl"
+        case .kanban: "Kanban"
         }
     }
 }

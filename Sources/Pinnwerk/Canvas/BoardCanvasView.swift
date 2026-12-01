@@ -41,7 +41,7 @@ final class BoardCanvasView: NSView {
     /// Offene Emoji-Auswahl eines Stickers (S-059).
     var stickerPopover: NSPopover?
 
-    private enum Drag {
+    enum Drag {
         /// `copy`: ⌥ beim Ziehen gehalten, es entstehen Kopien (S-038).
         case move(ids: [UUID], start: CGPoint, original: [UUID: CGRect], before: [UUID: CardSnapshot?], moved: Bool, copy: Bool)
         case resize(id: UUID, original: CGRect, before: [UUID: CardSnapshot?])
@@ -50,7 +50,14 @@ final class BoardCanvasView: NSView {
         case marquee(start: CGPoint, base: Set<UUID>)
         /// S-041: Pfeil von Karte `from` aufziehen; `over` ist die Karte unter dem Zeiger.
         case connect(from: UUID, over: UUID?)
+        /// S-068: Eintrag `index` in Spalte `lane` einer Kanban-Karte verschieben; `to` ist die Ablagestelle.
+        case kanban(id: UUID, lane: Int, index: Int, original: KanbanBoard, to: KanbanTarget?)
     }
+    /// Hilfslinien beim Ziehen (S-063): Versatz, um den die Karten einrasten, und die Linien.
+    var snapOffset = CGSize.zero
+    /// Der Selbsttest schaltet das Einrasten für Prüfungen mit genauen Positionen aus.
+    var snapping = true
+    let guideLayer = CAShapeLayer()
     /// Der Auswahlrahmen, halbtransparent in der Akzentfarbe.
     private let marqueeLayer = CAShapeLayer()
     /// Ziel beim Ziehen (Board-Karte, Spalte, Fach) und die Einfügelinie in Spalten.
@@ -72,7 +79,7 @@ final class BoardCanvasView: NSView {
     private var columnBefore: [UUID: CardSnapshot?]?
     /// Name des Boards vor dem Umbenennen über seine Karte.
     private var boardNameBefore: String?
-    private var drag: Drag?
+    var drag: Drag?
     private var spaceHeld = false
     /// Öffnet Links im Standardbrowser. Der Selbsttest ersetzt das, damit kein Browser aufgeht.
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
@@ -127,6 +134,12 @@ final class BoardCanvasView: NSView {
         marqueeLayer.zPosition = 1_000_000
         marqueeLayer.actions = ["hidden": NSNull(), "path": NSNull(), "fillColor": NSNull(), "strokeColor": NSNull()]
         layer?.addSublayer(marqueeLayer)
+        guideLayer.lineWidth = 1
+        guideLayer.fillColor = nil
+        guideLayer.isHidden = true
+        guideLayer.zPosition = 1_000_001
+        guideLayer.actions = ["hidden": NSNull(), "path": NSNull(), "strokeColor": NSNull()]
+        layer?.addSublayer(guideLayer)
         insertionLine.lineWidth = 3
         insertionLine.lineCap = .round
         insertionLine.isHidden = true
@@ -245,6 +258,8 @@ final class BoardCanvasView: NSView {
     func refreshLayer(_ card: Card) { refresh(card) }
     func removeCardLayer(_ id: UUID) { removeLayer(id) }
     func setEditBefore(_ state: [UUID: CardSnapshot?]) { editBefore = state }
+    /// Weitere Karten, die zum selben Schritt wie das Bearbeiten gehören (Mindmap: Pfeil und verschobene Karten).
+    func setEditExtra(_ state: [UUID: CardSnapshot?]) { columnBefore = state }
 
     private func removeLayer(_ id: UUID) {
         layers[id]?.removeFromSuperlayer()
@@ -301,13 +316,21 @@ final class BoardCanvasView: NSView {
             .sticker(StickerSet.clean(card.text))
         case .shape:
             .shape(ShapeKind.named(card.shape), text: card.text)
+        case .frame:
+            .frame(title: card.text)
+        case .table:
+            .table(TableData.parse(card.text))
+        case .timeline:
+            .timeline(Timeline.parse(card.text))
+        case .kanban:
+            .kanban(KanbanBoard.parse(card.text))
         }
     }
 
     /// Farbe der Karte: eigene Farbe, bei Board-Karten die des Boards (S-043).
     private func tint(of card: Card) -> CardColor? {
         switch card.kind {
-        case .text, .link, .column, .audio, .tasks, .shape: CardColor.named(card.color)
+        case .text, .link, .column, .audio, .tasks, .shape, .frame, .table, .timeline, .kanban: CardColor.named(card.color)
         case .board: target(of: card).map { CardColor.forBoard(raw: $0.color, id: $0.uid) }
         case .image, .shortcut, .arrow, .stroke, .swatch, .sticker: nil
         }
@@ -606,6 +629,10 @@ final class BoardCanvasView: NSView {
             if let hit { openOrEdit(hit) } else { createTextCard(at: p) }
             return
         }
+        // S-068: Einträge einer Kanban-Karte zieht man in eine andere Spalte.
+        if let hit, !event.modifierFlags.contains(.shift), !event.modifierFlags.contains(.command), beginKanbanDrag(on: hit, at: p) {
+            return
+        }
         let adding = event.modifierFlags.contains(.shift) || event.modifierFlags.contains(.command)
         if hit == nil, let arrow = arrowHit(at: p) {
             // S-042: Klick auf einen Pfeil wählt ihn aus.
@@ -659,15 +686,22 @@ final class BoardCanvasView: NSView {
         case .marquee(let start, let base):
             let p = canvasPoint(event)
             let r = CGRect(x: start.x, y: start.y, width: p.x - start.x, height: p.y - start.y).standardized
-            selection = base.union(CardGeometry.touching(r, in: items))
+            // Rahmen nur, wenn sie ganz im Auswahlrahmen liegen; sonst wählt man beim Aufziehen darin immer den Rahmen mit.
+            selection = base.union(CardGeometry.touching(r, in: items).filter { id in
+                guard let card = cards[id], card.kind == .frame else { return true }
+                return r.contains(rect(of: card))
+            })
             showMarquee(viewport.viewRect(fromCanvas: r, viewSize: bounds.size))
         case .move(let ids, let start, let original, let before, let moved, let copy):
             let p = canvasPoint(event)
-            let dx = p.x - start.x, dy = p.y - start.y
+            // S-063: an Kanten und Mitten anderer Karten einrasten; ⌘ gedrückt halten schaltet das aus.
+            let snap = snapMove(ids: ids, original: original, dx: p.x - start.x, dy: p.y - start.y,
+                                enabled: !event.modifierFlags.contains(.command))
+            let dx = p.x - start.x + snap.width, dy = p.y - start.y + snap.height
             if !moved, !copy {
                 // S-010: Eine gezogene Karte kommt nach vorne.
                 var z = CardGeometry.frontZ(items)
-                for id in ids.sorted(by: { (cards[$0]?.zIndex ?? 0) < (cards[$1]?.zIndex ?? 0) }) {
+                for id in ids.filter({ cards[$0]?.kind != .frame }).sorted(by: { (cards[$0]?.zIndex ?? 0) < (cards[$1]?.zIndex ?? 0) }) {
                     cards[id]?.zIndex = z
                     layers[id]?.zPosition = CGFloat(z)
                     z += 1
@@ -697,6 +731,9 @@ final class BoardCanvasView: NSView {
             let over = topmost(at: p, strokes: false).flatMap { $0 == from ? nil : $0 }
             showConnectPreview(from: from, to: p, over: over)
             self.drag = .connect(from: from, over: over)
+        case .kanban(let id, let lane, let index, let original, _):
+            self.drag = .kanban(id: id, lane: lane, index: index, original: original,
+                                to: continueKanbanDrag(id, lane: lane, index: index, original: original, at: canvasPoint(event)))
         }
     }
 
@@ -717,7 +754,10 @@ final class BoardCanvasView: NSView {
             guard moved else { return }
             NSCursor.pop()
             let p = canvasPoint(event)
-            finishMove(ids: ids, original: original, dx: p.x - start.x, dy: p.y - start.y, before: before, copy: copy)
+            let snap = snapOffset
+            showGuides([])
+            snapOffset = .zero
+            finishMove(ids: ids, original: original, dx: p.x - start.x + snap.width, dy: p.y - start.y + snap.height, before: before, copy: copy)
         case .resize(let id, let original, let before):
             guard let card = cards[id] else { return }
             setRect(of: card, to: resized(card, original, to: canvasPoint(event)))
@@ -734,6 +774,8 @@ final class BoardCanvasView: NSView {
             } else {
                 model?.showNotice("Lass den Pfeil auf einer anderen Karte los.")
             }
+        case .kanban(let id, let lane, let index, let original, let to):
+            finishKanbanDrag(id, lane: lane, index: index, original: original, to: to)
         }
     }
 
@@ -764,6 +806,14 @@ final class BoardCanvasView: NSView {
             CGRect(x: original.minX, y: original.minY, width: max(200, point.x - original.minX), height: original.height)
         case .column: CGRect(x: original.minX, y: original.minY,
                              width: max(ColumnLayout.minWidth, point.x - original.minX), height: original.height)
+        case .table, .kanban:
+            // Tabelle und Kanban: Die Höhe ergibt sich aus dem Inhalt.
+            CGRect(x: original.minX, y: original.minY, width: max(structuredMinWidth(card), point.x - original.minX), height: original.height)
+        case .frame:
+            CGRect(x: original.minX, y: original.minY, width: max(FrameGeometry.minSize.width, point.x - original.minX),
+                   height: max(FrameGeometry.minSize.height, point.y - original.minY))
+        case .timeline:
+            CGRect(x: original.minX, y: original.minY, width: max(240, point.x - original.minX), height: max(120, point.y - original.minY))
         default: CardGeometry.resized(original, bottomRight: point)
         }
     }
@@ -785,6 +835,12 @@ final class BoardCanvasView: NSView {
         if model?.drawMode == true { return nil }
         if let hit = topmost(at: p), let card = cards[hit] {
             switch card.kind {
+            case .frame:
+                menu.addItem(withTitle: "Titel bearbeiten", action: #selector(editSelectedMenu(_:)), keyEquivalent: "")
+                    .representedObject = hit
+            case .table, .timeline, .kanban:
+                menu.addItem(withTitle: "Bearbeiten", action: #selector(editSelectedMenu(_:)), keyEquivalent: "")
+                    .representedObject = hit
             case .text, .shape:
                 menu.addItem(withTitle: "Bearbeiten", action: #selector(editSelectedMenu(_:)), keyEquivalent: "")
                     .representedObject = hit
@@ -1276,12 +1332,15 @@ final class BoardCanvasView: NSView {
         case .tasks: TaskList.editorText(editingTasks ?? [])
         default: card.text
         }
-        let editorFont = CardFonts.font(CardFont.named(card.font), weight: card.kind == .column ? .semibold : .regular)
+        let editorFont = card.kind == .table || card.kind == .kanban
+            ? NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+            : CardFonts.font(CardFont.named(card.font), weight: card.kind == .column || card.kind == .frame ? .semibold : .regular)
         let editor = CardEditor(text: start, textColor: CardPalette.text(tint(of: card)), font: editorFont,
                                 alignment: card.kind == .shape ? .center : .natural) { [weak self] text in self?.textChanged(text) } onEnd: { [weak self] in
             self?.endEditing()
         }
         self.editor = editor
+        editor.onCommand = { [weak self] selector in self?.editorCommand(selector, editing: id) ?? false }
         if card.kind == .tasks { editor.setLineHeight(TaskLayout.rowHeight) }
         addSubview(editor)
         layoutEditor()
@@ -1316,6 +1375,11 @@ final class BoardCanvasView: NSView {
             case (true, .column): "Neue Spalte"
             case (true, .tasks): "Neue Aufgabenliste"
             case (true, .shape): "Neue Form"
+            case (true, .frame): "Neuer Rahmen"
+            case (true, .table): "Neue Tabelle"
+            case (true, .timeline): "Neuer Zeitstrahl"
+            case (true, .kanban): "Neues Kanban"
+            case (false, .frame): "Titel bearbeiten"
             case (false, .tasks): "Aufgaben bearbeiten"
             case (false, .swatch): "Titel bearbeiten"
             case (true, _): isNote ? "Neuer Notizzettel" : "Neue Textkarte"
@@ -1328,11 +1392,27 @@ final class BoardCanvasView: NSView {
             columnBefore = nil
         }
         if let card = cards[id] {
-            if (card.kind == .text && CardGeometry.isEmptyText(card.text)) || (card.kind == .tasks && TaskList.decode(card.items).isEmpty) {
-                // S-008: Eine leere Karte verschwindet beim Verlassen wieder.
+            let emptyStructure = (card.kind == .table || card.kind == .timeline) && CardGeometry.isEmptyText(card.text)
+            if (card.kind == .text && CardGeometry.isEmptyText(card.text)) || (card.kind == .tasks && TaskList.decode(card.items).isEmpty)
+                || emptyStructure {
+                // S-008: Eine leere Karte verschwindet beim Verlassen wieder, mit ihren Pfeilen (Mindmap, S-064).
+                for arrowID in arrowsTouching([id]) {
+                    if let arrow = arrows[arrowID] { arrow.modelContext?.delete(arrow) }
+                    removeArrowLayer(arrowID)
+                }
                 card.modelContext?.delete(card)
                 removeLayer(id)
-                if let column { relayoutColumn(column) }
+                if let column {
+                    relayoutColumn(column)
+                } else if wasNew, let extra = columnBefore, let context = model?.container.mainContext {
+                    // Eine leer verworfene Mindmap-Karte: die Geschwister rücken an ihren alten Platz,
+                    // sonst bliebe ein Schritt ohne sichtbaren Sinn (S-064).
+                    let moved = extra.filter { $0.key != id && $0.value != nil }
+                    if !moved.isEmpty {
+                        _ = CardHistory.apply(moved, in: context)
+                        reloadCards()
+                    }
+                }
                 updateAccessibility()
             } else if card.kind == .board, let board = target(of: card) {
                 // Ein leerer Name wird abgelehnt, das Board behält den alten (S-002).
@@ -1376,6 +1456,13 @@ final class BoardCanvasView: NSView {
             return
         }
         card.text = text
+        if [.table, .timeline, .kanban, .frame].contains(card.kind) {
+            fitStructured(card)
+            refresh(card)
+            layoutEditor()
+            model?.scheduleSave()
+            return
+        }
         if card.kind == .column || card.kind == .audio || card.kind == .swatch {
             refresh(card)
             model?.scheduleSave()
@@ -1413,6 +1500,13 @@ final class BoardCanvasView: NSView {
         if card.kind == .swatch {
             canvasRect = CGRect(x: card.x, y: card.y + card.height - SwatchLayout.textHeight, width: card.width, height: SwatchLayout.textHeight)
         }
+        if card.kind == .frame {
+            canvasRect = CGRect(x: card.x + 6, y: card.y, width: max(card.width - 12, 40), height: FrameGeometry.titleHeight)
+        }
+        if [.table, .timeline, .kanban].contains(card.kind) {
+            // Bearbeitet wird der Text dahinter: eine Zeile pro Zeile, Spalten mit Tab getrennt.
+            canvasRect.size.height = max(canvasRect.height, CardEditor.height(for: card.text, width: card.width) + 2 * CardLayer.textInset.height)
+        }
         if card.kind == .shape {
             // Der Editor steht über dem Textbereich der Form (der Editor rückt selbst um textInset ein).
             let inner = ShapeGeometry.textRect(ShapeKind.named(card.shape), size: CGSize(width: card.width, height: card.height))
@@ -1445,7 +1539,7 @@ final class BoardCanvasView: NSView {
             let id = card.uid
             var actions: [NSAccessibilityCustomAction] = []
             switch card.kind {
-            case .text, .shape:
+            case .text, .shape, .table, .timeline, .kanban, .frame:
                 actions.append(NSAccessibilityCustomAction(name: "Bearbeiten") { [weak self] in
                     MainActor.assumeIsolated { self?.beginEditing(id) }
                     return true
@@ -1583,6 +1677,18 @@ final class BoardCanvasView: NSView {
         case .shape:
             let shape = ShapeKind.named(card.shape).title
             return card.text.isEmpty ? "Form \(shape)" : "Form \(shape): \(card.text)"
+        case .frame:
+            let n = frameMembers(of: card.uid).count
+            return "Rahmen \(card.text.isEmpty ? "ohne Titel" : card.text), \(n == 1 ? "1 Karte" : "\(n) Karten")"
+        case .table:
+            let table = TableData.parse(card.text)
+            return "Tabelle, \(max(table.rows.count - 1, 0)) Zeilen: \(table.rows.first?.joined(separator: ", ") ?? "")"
+        case .timeline:
+            let entries = Timeline.parse(card.text)
+            return "Zeitstrahl: " + entries.map { $0.dateText.isEmpty ? $0.label : "\($0.dateText) \($0.label)" }.joined(separator: "; ")
+        case .kanban:
+            let board = KanbanBoard.parse(card.text)
+            return "Kanban: " + board.lanes.map { "\($0.title) \($0.items.count)" }.joined(separator: ", ")
         }
     }
 

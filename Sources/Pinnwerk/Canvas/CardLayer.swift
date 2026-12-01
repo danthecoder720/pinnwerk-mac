@@ -187,6 +187,11 @@ nonisolated final class CardLayer: CALayer {
         if case .tasks = content { return bounds }
         if case .swatch = content { return bounds }
         if case .sticker = content { return bounds }
+        switch content {
+        case .frame: return CGRect(x: 14, y: 8, width: max(bounds.width - 28, 1), height: 24)
+        case .table, .timeline, .kanban: return bounds
+        default: break
+        }
         if case .shape(let shape, _) = content { return ShapeGeometry.textRect(shape, size: bounds.size) }
         if case .linkPreview = content {
             let top = max(0, bounds.height - CardGeometry.linkPreviewTextHeight)
@@ -302,6 +307,28 @@ nonisolated final class CardLayer: CALayer {
                 handleLayer.fillColor = (isActive ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).cgColor
             }
             handleLayer.isHidden = !isSelected || isLocked || !canResize
+            lockLayer.isHidden = !isLocked
+            return
+        }
+        if case .frame = content {
+            // Rahmen: zart getönte, deckende Fläche (die Punkte des Hintergrunds laufen sonst durch
+            // den Titel), Rand in der Farbe, kein Schatten.
+            appearance.performAsCurrentDrawingAppearance {
+                let ink = tint.map(CardPalette.ink) ?? NSColor.secondaryLabelColor
+                let base = NSColor.textBackgroundColor.usingColorSpace(.sRGB) ?? .white
+                let fill = (tint.map(CardPalette.fill) ?? NSColor.secondaryLabelColor).usingColorSpace(.sRGB) ?? base
+                backgroundColor = (base.blended(withFraction: tint == nil ? 0.06 : (dark ? 0.45 : 0.6), of: fill) ?? fill).cgColor
+                shadowOpacity = 0
+                if isDropTarget || isSelected {
+                    borderColor = (isActive || isDropTarget ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).cgColor
+                    borderWidth = 2 / zoom
+                } else {
+                    borderColor = ink.withAlphaComponent(highContrast ? 1 : 0.55).cgColor
+                    borderWidth = (highContrast ? 2 : 1.5) / zoom
+                }
+                handleLayer.fillColor = (isActive ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).cgColor
+            }
+            handleLayer.isHidden = !isSelected || isEditing || isLocked || !canResize
             lockLayer.isHidden = !isLocked
             return
         }
@@ -467,6 +494,14 @@ nonisolated final class CardTextLayer: CALayer {
                 drawTasks(rows)
             case .swatch(let r, let g, let b, let name, let value):
                 drawSwatch(NSColor(srgbRed: r, green: g, blue: b, alpha: 1), name: name, value: value)
+            case .frame(let title):
+                drawFrameTitle(title)
+            case .table(let table):
+                drawTable(table)
+            case .timeline(let entries):
+                drawTimeline(entries)
+            case .kanban(let board):
+                drawKanban(board)
             }
         }
         NSGraphicsContext.current = previous
@@ -707,6 +742,143 @@ nonisolated final class CardTextLayer: CALayer {
         hint.draw(at: CGPoint(x: (bounds.width - size.width) / 2, y: bodyTop + (ColumnLayout.emptyBodyHeight - size.height) / 2))
     }
 
+    /// Rahmen (S-065): Titel oben links, halbfett; leer ein grauer Hinweis.
+    private func drawFrameTitle(_ title: String) {
+        guard !hidesText else { return }
+        let font = NSFont.systemFont(ofSize: CardLayer.fontSize, weight: .semibold)
+        let color = title.isEmpty ? CardPalette.secondaryText(tint) : (tint.map(CardPalette.ink) ?? CardPalette.text(tint))
+        line(title.isEmpty ? "Rahmen" : title, font: font, color: color, y: 2)
+    }
+
+    /// Tabelle (S-066): erste Zeile als Kopf, feine Linien, unten die Summen.
+    private func drawTable(_ table: TableData) {
+        let inset = TableLayout.inset, rowHeight = TableLayout.rowHeight
+        let widths = TableLayout.columnWidths(table, width: bounds.width)
+        let rows = max(table.rows.count, 1)
+        let sums = table.hasSums && table.rows.count > 1
+        let lineColor = CardPalette.secondaryText(tint).withAlphaComponent(0.25)
+        let body = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        let head = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        lineColor.setFill()
+        for r in 1..<(rows + (sums ? 1 : 0)) {
+            let y = inset + Double(r) * rowHeight
+            NSBezierPath(rect: CGRect(x: inset, y: y - (r == rows ? 1 : 0.5), width: bounds.width - 2 * inset, height: r == rows ? 1.5 : 0.5)).fill()
+        }
+        var x = inset
+        for c in widths.indices.dropLast() {
+            x += widths[c]
+            NSBezierPath(rect: CGRect(x: x - 0.25, y: inset, width: 0.5, height: Double(rows + (sums ? 1 : 0)) * rowHeight)).fill() // grid: ok Haarlinie zwischen Spalten
+        }
+        guard !hidesText else { return }
+        func cell(_ text: String, row: Int, column: Int, font: NSFont, color: NSColor, right: Bool) {
+            let left = inset + widths.prefix(column).reduce(0, +)
+            let style = NSMutableParagraphStyle()
+            style.alignment = right ? .right : .left
+            style.lineBreakMode = .byTruncatingTail
+            let s = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
+            let h = ceil(font.ascender - font.descender)
+            s.draw(with: CGRect(x: left + 6, y: inset + Double(row) * rowHeight + (rowHeight - h) / 2, width: max(widths[column] - 12, 1), height: h),
+                   options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        }
+        let numeric = table.sums.map { $0 != nil }
+        for (r, row) in table.rows.enumerated() {
+            for c in 0..<widths.count {
+                let text = c < row.count ? row[c] : ""
+                cell(text, row: r, column: c, font: r == 0 ? head : body,
+                     color: r == 0 ? CardPalette.secondaryText(tint) : CardPalette.text(tint),
+                     right: r > 0 && numeric.indices.contains(c) && numeric[c])
+            }
+        }
+        if sums {
+            for c in 0..<widths.count {
+                let text = c == 0 && !numeric[0] ? "Summe" : table.formattedSum(c)
+                cell(text, row: rows, column: c, font: head, color: CardPalette.text(tint), right: c > 0 || numeric[0])
+            }
+        }
+    }
+
+    /// Zeitstrahl (S-067): waagerechte Linie, Punkte nach Datum, abwechselnd Text darüber und darunter.
+    private func drawTimeline(_ entries: [TimelineEntry]) {
+        let inset = TimelineLayout.inset
+        let mid = bounds.height / 2
+        let accent = tint.map(CardPalette.ink) ?? NSColor.controlAccentColor
+        CardPalette.secondaryText(tint).withAlphaComponent(0.4).setFill()
+        NSBezierPath(roundedRect: CGRect(x: inset, y: mid - 1, width: bounds.width - 2 * inset, height: 2), xRadius: 1, yRadius: 1).fill()
+        let shown = entries.isEmpty ? [TimelineEntry(date: nil, label: "Ereignis", dateText: "")] : entries
+        let positions = Timeline.positions(shown)
+        let span = bounds.width - 2 * inset - 24
+        let slot = max(bounds.width / CGFloat(max(shown.count, 1)) * 1.6, 64)
+        let small = NSFont.systemFont(ofSize: 11, weight: .semibold)
+        let body = CardFonts.font(font)
+        for (i, entry) in shown.enumerated() {
+            let x = CGFloat(inset) + 12 + span * CGFloat(positions[i])
+            accent.setFill()
+            NSBezierPath(ovalIn: CGRect(x: x - 5, y: mid - 5, width: 10, height: 10)).fill() // grid: ok Punkt auf dem Zeitstrahl
+            guard !hidesText else { continue }
+            let above = i % 2 == 0
+            let style = NSMutableParagraphStyle()
+            style.alignment = .center
+            style.lineBreakMode = .byTruncatingTail
+            let left = min(max(x - slot / 2, 0), bounds.width - slot)
+            let date = NSAttributedString(string: entry.dateText, attributes: [.font: small, .foregroundColor: accent, .paragraphStyle: style])
+            let label = NSAttributedString(string: entry.label, attributes: [
+                .font: body, .foregroundColor: entries.isEmpty ? CardPalette.secondaryText(tint) : CardPalette.text(tint), .paragraphStyle: style,
+            ])
+            let dh = entry.dateText.isEmpty ? 0 : ceil(small.ascender - small.descender)
+            let lh = ceil(body.ascender - body.descender + body.leading) * 2
+            if above {
+                let bottom = mid - 12
+                label.draw(with: CGRect(x: left, y: bottom - lh, width: slot, height: lh), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+                date.draw(with: CGRect(x: left, y: bottom - lh - dh - 2, width: slot, height: dh), options: [.usesLineFragmentOrigin])
+            } else {
+                let top = mid + 12
+                date.draw(with: CGRect(x: left, y: top, width: slot, height: dh), options: [.usesLineFragmentOrigin])
+                label.draw(with: CGRect(x: left, y: top + dh + 2, width: slot, height: lh), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            }
+        }
+    }
+
+    /// Kanban (S-068): Spalten mit Titel und Zahl, darin die Einträge als kleine Karten.
+    private func drawKanban(_ board: KanbanBoard) {
+        let layout = KanbanLayout(board: board, size: bounds.size)
+        let laneFill = NSColor.labelColor.withAlphaComponent(0.05)
+        let itemFill = NSColor.textBackgroundColor.withAlphaComponent(0.9)
+        let head = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        let body = CardFonts.font(font).withSize(12)
+        for (l, lane) in board.lanes.enumerated() where l < layout.lanes.count {
+            let r = layout.lanes[l]
+            laneFill.setFill()
+            NSBezierPath(roundedRect: r, xRadius: 8, yRadius: 8).fill()
+            for item in layout.items[l] {
+                itemFill.setFill()
+                let path = NSBezierPath(roundedRect: item, xRadius: 6, yRadius: 6)
+                path.fill()
+                NSColor.separatorColor.setStroke()
+                path.lineWidth = 0.5
+                path.stroke()
+            }
+            guard !hidesText else { continue }
+            let title = NSAttributedString(string: lane.title.isEmpty ? "Spalte" : lane.title, attributes: [
+                .font: head, .foregroundColor: CardPalette.text(tint),
+            ])
+            let count = NSAttributedString(string: "\(lane.items.count)", attributes: [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular), .foregroundColor: CardPalette.secondaryText(tint),
+            ])
+            let cs = count.size()
+            let hy = r.minY + (KanbanLayout.headerHeight - ceil(head.ascender - head.descender)) / 2
+            count.draw(at: CGPoint(x: r.maxX - 10 - cs.width, y: hy + 1))
+            title.draw(with: CGRect(x: r.minX + 10, y: hy, width: max(r.width - 28 - cs.width, 1), height: 16),
+                       options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            for (i, text) in lane.items.enumerated() where i < layout.items[l].count {
+                let item = layout.items[l][i]
+                let h = ceil(body.ascender - body.descender)
+                NSAttributedString(string: text, attributes: [.font: body, .foregroundColor: NSColor.labelColor])
+                    .draw(with: CGRect(x: item.minX + 8, y: item.midY - h / 2, width: max(item.width - 16, 1), height: h),
+                          options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            }
+        }
+    }
+
     /// Bildkarte ohne Datei (S-017): Bildsymbol und „Bild fehlt“ in der Mitte.
     private func drawMissingImage() {
         let config = NSImage.SymbolConfiguration(pointSize: 20, weight: .regular)
@@ -760,6 +932,13 @@ nonisolated enum CardContent: Equatable, Sendable {
     /// Gestalten: Sticker (S-059) und Form mit Text (S-060).
     case sticker(String)
     case shape(ShapeKind, text: String)
+    /// Ordnen: Rahmen (S-065), Tabelle (S-066), Zeitstrahl (S-067), Kanban (S-068).
+    case frame(title: String)
+    case table(TableData)
+    case timeline([TimelineEntry])
+    case kanban(KanbanBoard)
+
+    var isFrame: Bool { if case .frame = self { true } else { false } }
 
     var isStroke: Bool { if case .stroke = self { true } else { false } }
 

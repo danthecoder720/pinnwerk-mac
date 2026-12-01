@@ -150,8 +150,13 @@ extension BoardCanvasView {
     }
 
     /// Was beim Ziehen mitgeht: fixierte Karten bleiben liegen (S-037).
+    /// Ein Rahmen nimmt die Karten mit, die ganz in ihm liegen (S-065).
     func dragIDs(for ids: Set<UUID>) -> [UUID] {
-        expanded(ids).filter { cards[$0]?.locked == false }
+        var all = expanded(ids)
+        for id in ids where cards[id]?.kind == .frame && cards[id]?.locked == false {
+            all.formUnion(expanded(Set(frameMembers(of: id))))
+        }
+        return all.filter { cards[$0]?.locked == false }
     }
 
     func canResize(_ card: Card) -> Bool {

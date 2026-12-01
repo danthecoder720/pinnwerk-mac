@@ -87,7 +87,7 @@ extension AppModel {
     }
 
     /// Zeigt `text` als laufende Arbeit an, wenn `work` länger als 0,5 s dauert.
-    private func withBusy<T>(_ text: String, _ work: () async -> T) async -> T {
+    func withBusy<T>(_ text: String, _ work: () async -> T) async -> T {
         let token = UUID()
         busyToken = token
         let show = Task { @MainActor [weak self] in

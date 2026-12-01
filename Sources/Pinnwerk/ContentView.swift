@@ -28,6 +28,9 @@ struct ContentView: View {
         .sheet(isPresented: $model.trashOpen) {
             TrashSheet()
         }
+        .sheet(isPresented: $model.templatesOpen) {
+            TemplateSheet()
+        }
         .sheet(item: $model.importRequest) { request in
             ImportSheet(request: request)
                 .interactiveDismissDisabled()
@@ -38,6 +41,7 @@ struct ContentView: View {
             model.purgeTrash()
             model.moveUnusedImagesToTrash()
             model.startAutoBackup()
+            QuickNote.shared.start(model: model)
             model.syncReminders()
             if model.selectedBoard == nil { model.selectedBoard = boards.first?.uid }
             SelfTest.runIfRequested(model: model)

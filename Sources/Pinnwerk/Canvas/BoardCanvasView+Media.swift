@@ -173,7 +173,7 @@ extension BoardCanvasView: NSMenuItemValidation {
     /// Stelle auf der Fläche (Ablagestelle oder Mitte).
     /// `paste`: Der Schritt heißt „Einsetzen“ (⌘V); beim Ziehen „Bild hinzufügen“ bzw. „Link hinzufügen“.
     @discardableResult
-    func insertContents(of pasteboard: NSPasteboard, at point: CGPoint, paste: Bool = true) async -> Bool {
+    func insertContents(of pasteboard: NSPasteboard, at point: CGPoint, paste: Bool = true, plain: Bool = false) async -> Bool {
         guard board != nil else { return false }
         // 0. Karten aus Pinnwerk (S-023), auch aus einem anderen Board
         if let data = pasteboard.data(forType: Self.cardsType), let payload = CardClipboard.decode(data) {
@@ -224,7 +224,9 @@ extension BoardCanvasView: NSMenuItemValidation {
         if let url = LinkAddress.strict(text) {
             return createLinkCard(url: url, title: title, at: linkOrigin, actionName: linkName) != nil
         }
-        // 4. Anderer Text wird eine Textkarte.
+        // 4. Mehrzeiliger Text wird je nach Inhalt Aufgabenliste, Linkkarten oder Tabelle (S-062).
+        if !plain, insertSmartText(text, at: point, name: paste ? "Einsetzen" : "Text hinzufügen") { return true }
+        // 5. Anderer Text wird eine Textkarte.
         let card = Card(kind: .text, x: point.x - 110, y: point.y - 30, width: CardGeometry.textCardSize.width, height: 60)
         card.text = text
         card.height = CardEditor.height(for: text, width: card.width) + 2 * CardLayer.textInset.height
@@ -242,7 +244,7 @@ extension BoardCanvasView: NSMenuItemValidation {
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        if item.action == #selector(paste(_:)) { return canInsert(from: .general) }
+        if item.action == #selector(paste(_:)) || item.action == #selector(pasteAsText(_:)) { return canInsert(from: .general) }
         switch item.action {
         case #selector(delete(_:)), #selector(copy(_:)), #selector(cut(_:)), #selector(duplicate(_:)):
             return !selection.isEmpty && editingID == nil

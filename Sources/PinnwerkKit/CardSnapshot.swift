@@ -236,7 +236,8 @@ public enum CardClipboard {
             case .link:
                 let title = card.linkTitle.trimmingCharacters(in: .whitespacesAndNewlines)
                 return title.isEmpty ? card.linkURL : "\(title)\n\(card.linkURL)"
-            case .column, .board, .shape, .sticker: return card.text.isEmpty ? nil : card.text
+            case .column, .board, .shape, .sticker, .frame, .table, .timeline: return card.text.isEmpty ? nil : card.text
+            case .kanban: return card.text.replacingOccurrences(of: "# ", with: "")
             case .audio: return card.artist.isEmpty ? card.text : "\(card.text) – \(card.artist)"
             case .tasks:
                 let lines = TaskList.decode(card.items).map { "\($0.done ? "☑" : "☐") \($0.text)" }

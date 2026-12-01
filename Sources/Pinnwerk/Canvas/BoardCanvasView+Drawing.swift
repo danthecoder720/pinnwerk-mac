@@ -227,6 +227,8 @@ extension BoardCanvasView {
         let tolerance = 6 / CGFloat(viewport.zoom)
         return items.filter { item in
             guard item.rect.contains(p) else { return false }
+            // Rahmen fasst man an der Titelzeile und am Rand an; innen zieht man einen Auswahlrahmen auf (S-065).
+            if let card = cards[item.id], card.kind == .frame { return FrameGeometry.grabs(p, frame: item.rect, zoom: viewport.zoom) }
             guard let card = cards[item.id], card.kind == .stroke else { return true }
             guard strokes else { return false }
             if selection.contains(item.id) { return true }

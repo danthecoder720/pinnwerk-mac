@@ -17,12 +17,23 @@
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>NSAppleEventsUsageDescription</key><string>Pinnwerk startet und hält Lieder in der Spotify-App an, wenn du auf einer Spotify-Karte ▶︎ drückst.</string>
+<key>CFBundleURLTypes</key><array><dict>
+  <key>CFBundleURLName</key><string>com.danielhengst.pinnwerk</string>
+  <key>CFBundleURLSchemes</key><array><string>pinnwerk</string></array>
+</dict></array>
 <key>UTExportedTypeDeclarations</key><array><dict>
   <key>UTTypeIdentifier</key><string>com.danielhengst.pinnwerk.backup</string>
   <key>UTTypeDescription</key><string>Pinnwerk-Sicherung</string>
   <key>UTTypeConformsTo</key><array><string>public.data</string></array>
   <key>UTTypeTagSpecification</key><dict>
     <key>public.filename-extension</key><array><string>pinnwerk-backup</string></array>
+  </dict>
+</dict><dict>
+  <key>UTTypeIdentifier</key><string>com.danielhengst.pinnwerk.template</string>
+  <key>UTTypeDescription</key><string>Pinnwerk-Vorlage</string>
+  <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+  <key>UTTypeTagSpecification</key><dict>
+    <key>public.filename-extension</key><array><string>pinnwerk-vorlage</string></array>
   </dict>
 </dict></array>
 </dict></plist>

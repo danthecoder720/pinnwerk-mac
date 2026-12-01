@@ -30,7 +30,7 @@ rm -f "$build_log"
 bin="$scratch/$config/$name"
 [[ -x "$bin" ]] || { echo "build failed"; exit 1; }
 # swift build can report success while an edited file failed to compile. Catch that.
-stale=$(find "$here/Sources" -name '*.swift' -newer "$bin" | head -1)
+stale=$(find "$here/Sources/Pinnwerk" "$here/Sources/PinnwerkKit" -name '*.swift' -newer "$bin" | head -1)
 if [[ -n "$stale" ]]; then
   echo "build failed: binary is older than $stale"
   swift build -c $config --package-path "$here" --scratch-path "$scratch" 2>&1 | grep -E "error" | head -20
@@ -53,7 +53,21 @@ if [[ -d "$here/Icon/AppIcon.icon" ]]; then
   fi
   cp -X "$car" "$here/Resources/AppIcon.icns" "$app/Contents/Resources/"
 fi
+# Kurzbefehle und Siri (S-073): Metadata.appintents aus den Compiler-Konstanten.
+"$here/tools/make_intents.sh" "$scratch" "${(C)config}" "$app"
+# Teilen-Menü (S-072): die Erweiterung als eigenes Bündel, in einer Sandbox signiert.
+share_bin="$scratch/$config/PinnwerkShare"
+if [[ -x "$share_bin" ]]; then
+  appex="$app/Contents/PlugIns/PinnwerkShare.appex"
+  mkdir -p "$appex/Contents/MacOS"
+  cp "$share_bin" "$appex/Contents/MacOS/PinnwerkShare"
+  sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" "$here/ShareExtension/Info.plist.in" > "$appex/Contents/Info.plist"
+fi
 xattr -cr "$app"
+if [[ -d "$app/Contents/PlugIns/PinnwerkShare.appex" ]]; then
+  codesign --force --sign "$identity" --entitlements "$here/ShareExtension/PinnwerkShare.entitlements" \
+    "$app/Contents/PlugIns/PinnwerkShare.appex" 2>&1 | grep -v "replacing existing signature" || true
+fi
 codesign --force --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
 echo "installed $app (signed: ${identity})"
 

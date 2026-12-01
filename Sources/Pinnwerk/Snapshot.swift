@@ -41,6 +41,8 @@ enum Snapshot {
                     let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
                     if page == .einstellungenSicherung, let settings = SnapshotPage.settingsWindow {
                         capture(to: "\(dir)/\(page.rawValue)-\(mode).png", window: settings)
+                    } else if page == .schnellNotiz, let panel = QuickNote.shared.panel {
+                        capture(to: "\(dir)/\(page.rawValue)-\(mode).png", window: panel)
                     } else if let main, main.attachedSheet != nil {
                         captureRegion(of: main, to: "\(dir)/\(page.rawValue)-\(mode).png")
                     } else {
@@ -154,6 +156,11 @@ enum SnapshotPage: String, CaseIterable {
     case gestalten = "gestalten"
     case hintergrund = "hintergrund"
     case hintergrundBild = "hintergrund-bild"
+    case struktur = "struktur"
+    case mindmap = "mindmap"
+    case rahmenTabelle = "rahmen-tabelle"
+    case vorlagen = "vorlagen"
+    case schnellNotiz = "schnell-notiz"
 
     func prepare(_ model: AppModel) {
         let boards = model.boards()
@@ -279,6 +286,28 @@ enum SnapshotPage: String, CaseIterable {
                 canvas?.select([bubble.uid])
             }
             focus(canvas)
+        case .struktur, .mindmap, .rahmenTabelle:
+            // S-065 bis S-068: Rahmen, Tabelle, Zeitstrahl, Kanban; S-064: Mindmap im Mindmap-Modus.
+            let title = switch self {
+            case .struktur: BoardTemplate.project.title
+            case .mindmap: BoardTemplate.mindmap.title
+            default: BoardTemplate.travel.title
+            }
+            let target = boards.first { $0.name == title }
+            model.selectedBoard = target?.uid
+            canvas?.show(target)
+            if let target {
+                canvas?.setViewport(Viewport(centerX: target.viewportX, centerY: target.viewportY, zoom: target.zoom))
+            }
+            if self == .mindmap { canvas?.setMindmapMode(true) }
+            focus(canvas)
+        case .vorlagen:
+            // S-069, S-070: Dialog „Neues Board aus Vorlage“.
+            model.templatesOpen = true
+        case .schnellNotiz:
+            // S-071: das kleine Fenster über allem.
+            QuickNote.shared.model = model
+            QuickNote.shared.show()
         case .hintergrundBild:
             // S-058: Hintergrundbild, fest am Fenster.
             model.selectedBoard = boards.first { $0.name == SeedData.readingBoardName }?.uid
@@ -360,6 +389,9 @@ enum SnapshotPage: String, CaseIterable {
         model.inboxOpen = false
         model.inspectorOpen = false
         model.trashOpen = false
+        model.templatesOpen = false
+        QuickNote.shared.close()
+        if model.mindmapMode { model.canvas?.setMindmapMode(false) }
         SnapshotPage.settingsWindow?.close()
         model.player.inject(nil)
         if model.arrowMode { model.canvas?.setArrowMode(false) }
