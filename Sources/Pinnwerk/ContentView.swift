@@ -4,6 +4,7 @@ import PinnwerkKit
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openSettings) private var openSettings
     @Query(sort: \Board.sortIndex) private var boards: [Board]
 
     var body: some View {
@@ -15,7 +16,7 @@ struct ContentView: View {
                 .overlay(alignment: .bottom) { NoticeView().padding(.bottom, model.drawMode ? 56 : 0) }
         }
         .alert(deleteTitle, isPresented: deleteBinding, presenting: model.board(model.boardToDelete)) { board in
-            Button("Löschen", role: .destructive) { model.deleteBoard(board) }
+            Button("In den Papierkorb", role: .destructive) { model.deleteBoard(board) }
             Button("Abbrechen", role: .cancel) {}
                 .keyboardShortcut(.defaultAction)
         } message: { board in
@@ -24,13 +25,19 @@ struct ContentView: View {
         .sheet(item: $model.linkSheet) { request in
             LinkSheet(request: request)
         }
+        .sheet(isPresented: $model.trashOpen) {
+            TrashSheet()
+        }
         .sheet(item: $model.importRequest) { request in
             ImportSheet(request: request)
                 .interactiveDismissDisabled()
         }
         .task {
+            model.openSettingsWindow = { openSettings() }
             SeedData.insertIfRequested(into: model)
+            model.purgeTrash()
             model.moveUnusedImagesToTrash()
+            model.startAutoBackup()
             model.syncReminders()
             if model.selectedBoard == nil { model.selectedBoard = boards.first?.uid }
             SelfTest.runIfRequested(model: model)
@@ -100,7 +107,7 @@ struct ContentView: View {
         if subs > 0 {
             what = subs == 1 ? "Das Board, seine Karten und sein Unterboard werden" : "Das Board, seine Karten und seine \(subs) Unterboards werden"
         }
-        return "\(what) endgültig gelöscht. Das kann nicht widerrufen werden."
+        return "\(what) in den Papierkorb gelegt. Dort kannst du es \(Trash.keepDays) Tage lang zurückholen."
     }
 }
 
@@ -201,6 +208,12 @@ private struct Sidebar: View {
                     .buttonStyle(.borderless)
                     .help("Ein neues Board anlegen (⌘N)")
                 Spacer()
+                Button("Papierkorb", systemImage: model.trashCount() == 0 ? "trash" : "trash.fill") {
+                    model.trashOpen = true
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .help("Gelöschte Karten und Boards ansehen und zurückholen")
             }
             .padding(Space.sm)
         }

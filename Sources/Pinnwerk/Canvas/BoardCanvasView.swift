@@ -15,7 +15,11 @@ final class BoardCanvasView: NSView {
     private(set) var board: Board?
     private(set) var viewport = Viewport()
 
-    private let grid = DotGridLayer()
+    let grid = DotGridLayer()
+    /// S-058: Hintergrundbild des Boards, am Fenster fest (es wandert nicht mit der Fläche).
+    let backgroundImageLayer = CALayer()
+    /// Welches Bild gerade im Hintergrund liegt bzw. lädt.
+    var backgroundImageFile = ""
     private let world = CALayer()
     var worldLayer: CALayer { world }
     var layers: [UUID: CardLayer] = [:]
@@ -34,6 +38,8 @@ final class BoardCanvasView: NSView {
     var selection: Set<UUID> = [] { didSet { selectionChanged(from: oldValue) } }
     private(set) var editingID: UUID?
     private var editor: CardEditor?
+    /// Offene Emoji-Auswahl eines Stickers (S-059).
+    var stickerPopover: NSPopover?
 
     private enum Drag {
         /// `copy`: ⌥ beim Ziehen gehalten, es entstehen Kopien (S-038).
@@ -103,6 +109,12 @@ final class BoardCanvasView: NSView {
         layerContentsRedrawPolicy = .never
         world.anchorPoint = .zero
         world.actions = ["transform": NSNull(), "sublayers": NSNull()]
+        backgroundImageLayer.anchorPoint = .zero
+        backgroundImageLayer.contentsGravity = .resizeAspectFill
+        backgroundImageLayer.masksToBounds = true
+        backgroundImageLayer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull(), "hidden": NSNull()]
+        backgroundImageLayer.isHidden = true
+        layer?.addSublayer(backgroundImageLayer)
         layer?.addSublayer(grid)
         layer?.addSublayer(world)
         dropHighlight.fillColor = nil
@@ -159,6 +171,7 @@ final class BoardCanvasView: NSView {
         culledAt = nil
         if model?.arrowMode == true { setArrowMode(false) }
         if model?.drawMode == true { setDrawMode(false) }
+        applyBackground()
         if let board {
             viewport = Viewport(centerX: board.viewportX, centerY: board.viewportY, zoom: board.zoom)
             // Gelöschte Karten bleiben bis zum Speichern in der Liste des Boards; sie gehören nicht auf die Fläche.
@@ -209,6 +222,7 @@ final class BoardCanvasView: NSView {
         layer.imageFile = card.imageFile
         layer.isLocked = card.locked
         layer.tint = tint(of: card)
+        layer.font = CardFont.named(card.font)
         layer.setContent(content(of: card))
         layer.update(frame: rect(of: card))
         if let culledAt, bounds.width > 0 {
@@ -249,6 +263,7 @@ final class BoardCanvasView: NSView {
         layer.isLocked = card.locked
         layer.canResize = canResize(card)
         layer.tint = tint(of: card)
+        layer.font = CardFont.named(card.font)
         if layer.imageFile != card.imageFile {
             layer.imageFile = card.imageFile
             layer.setImage(nil, step: 0)
@@ -282,15 +297,19 @@ final class BoardCanvasView: NSView {
             .text("")
         case .stroke:
             .stroke(pen: Pen.named(card.pen), color: CardColor.named(card.color), points: StrokeGeometry.decode(card.ink))
+        case .sticker:
+            .sticker(StickerSet.clean(card.text))
+        case .shape:
+            .shape(ShapeKind.named(card.shape), text: card.text)
         }
     }
 
     /// Farbe der Karte: eigene Farbe, bei Board-Karten die des Boards (S-043).
     private func tint(of card: Card) -> CardColor? {
         switch card.kind {
-        case .text, .link, .column, .audio, .tasks: CardColor.named(card.color)
+        case .text, .link, .column, .audio, .tasks, .shape: CardColor.named(card.color)
         case .board: target(of: card).map { CardColor.forBoard(raw: $0.color, id: $0.uid) }
-        case .image, .shortcut, .arrow, .stroke, .swatch: nil
+        case .image, .shortcut, .arrow, .stroke, .swatch, .sticker: nil
         }
     }
 
@@ -372,6 +391,7 @@ final class BoardCanvasView: NSView {
         world.transform = CATransform3DScale(CATransform3DMakeTranslation(tx, ty, 0), z, z, 1)
         cullIfNeeded()
         grid.frame = bounds
+        backgroundImageLayer.frame = bounds
         grid.contentsScale = backingScale
         grid.viewport = viewport
         CATransaction.commit()
@@ -449,7 +469,9 @@ final class BoardCanvasView: NSView {
         super.viewDidChangeEffectiveAppearance()
         effectiveAppearance.performAsCurrentDrawingAppearance {
             // Phase 10: leicht warme Fläche statt Fensterweiß, damit Karten und Zettel leuchten.
-            layer?.backgroundColor = CardPalette.board.cgColor
+            // S-058: oder die Farbe des Boards.
+            layer?.backgroundColor = CardPalette.boardBackground(CardColor.named(board?.backgroundColor ?? "")).cgColor
+            backgroundImageLayer.opacity = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0.7 : 1
             let highContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
             grid.dotColor = (highContrast ? NSColor.secondaryLabelColor : NSColor.tertiaryLabelColor)
                 .withAlphaComponent(highContrast ? 0.8 : 0.5).cgColor
@@ -763,8 +785,12 @@ final class BoardCanvasView: NSView {
         if model?.drawMode == true { return nil }
         if let hit = topmost(at: p), let card = cards[hit] {
             switch card.kind {
-            case .text:
+            case .text, .shape:
                 menu.addItem(withTitle: "Bearbeiten", action: #selector(editSelectedMenu(_:)), keyEquivalent: "")
+                    .representedObject = hit
+                if card.kind == .shape { menu.addItem(withTitle: "Form", action: nil, keyEquivalent: "").submenu = shapeMenu(current: card) }
+            case .sticker:
+                menu.addItem(withTitle: "Emoji ändern …", action: #selector(stickerMenu(_:)), keyEquivalent: "")
                     .representedObject = hit
             case .link:
                 if card.spotifyURI != nil {
@@ -828,6 +854,9 @@ final class BoardCanvasView: NSView {
             case .arrow, .stroke:
                 break
             }
+            if CardFont.applies(to: card.kind) {
+                menu.addItem(withTitle: "Schrift", action: nil, keyEquivalent: "").submenu = fontMenu()
+            }
             addCreativeItems(to: menu)
             menu.addItem(.separator())
             menu.addItem(withTitle: "Ausschneiden", action: #selector(cut(_:)), keyEquivalent: "")
@@ -858,6 +887,8 @@ final class BoardCanvasView: NSView {
                 case .audio: "Audio …"
                 case .tasks: "Aufgabenliste"
                 case .swatch: "Farbkarte"
+                case .shape: "Form"
+                case .sticker: "Sticker"
                 }
                 let item = new.addItem(withTitle: title, action: #selector(newToolHere(_:)), keyEquivalent: "")
                 item.representedObject = [tool.rawValue, value] as [Any]
@@ -1148,10 +1179,15 @@ final class BoardCanvasView: NSView {
             let title = full.count == 1 ? "„\(first.name)“ löschen?" : "\(full.count) Boards löschen?"
             let what = full.count == 1 ? (count == 1 ? "Das Board und seine Karte werden" : "Das Board und seine \(count) Karten werden")
                 : "Die Boards und ihre \(count) Karten werden"
-            guard confirm(title, "\(what) gelöscht. Du kannst das mit ⌘Z widerrufen, solange Pinnwerk geöffnet ist.") else { return }
+            guard confirm(title, "\(what) in den Papierkorb gelegt. Du kannst das mit ⌘Z widerrufen oder sie dort 30 Tage lang zurückholen.") else { return }
         }
         let before = trackAll()
         let old = columns(of: ids)
+        // S-054: Gelöschtes kommt in den Papierkorb (Ausschneiden und Radieren nicht).
+        if actionName == "Löschen" {
+            Trash.add(cards: ids.compactMap { cards[$0] } + arrowIDs.compactMap { arrows[$0] }, from: board, in: context)
+            model?.trashVersion += 1
+        }
         for id in ids {
             if let card = cards[id] { context.delete(card) }
             removeLayer(id)
@@ -1216,6 +1252,12 @@ final class BoardCanvasView: NSView {
     func beginEditing(_ id: UUID) {
         // S-009 Text bearbeiten, S-019 Titel einer Linkkarte bearbeiten. Bilder haben keinen Text.
         guard let card = cards[id], card.kind != .image, card.kind != .shortcut, card.kind != .stroke else { return }
+        // Sticker haben keinen Text: Doppelklick wählt ein anderes Emoji (S-059).
+        if card.kind == .sticker {
+            selection = [id]
+            showStickerPicker(for: id)
+            return
+        }
         if card.kind == .board && target(of: card) == nil { return }
         if editingID != nil { endEditing() }
         selection = [id]
@@ -1234,7 +1276,9 @@ final class BoardCanvasView: NSView {
         case .tasks: TaskList.editorText(editingTasks ?? [])
         default: card.text
         }
-        let editor = CardEditor(text: start, textColor: CardPalette.text(tint(of: card))) { [weak self] text in self?.textChanged(text) } onEnd: { [weak self] in
+        let editorFont = CardFonts.font(CardFont.named(card.font), weight: card.kind == .column ? .semibold : .regular)
+        let editor = CardEditor(text: start, textColor: CardPalette.text(tint(of: card)), font: editorFont,
+                                alignment: card.kind == .shape ? .center : .natural) { [weak self] text in self?.textChanged(text) } onEnd: { [weak self] in
             self?.endEditing()
         }
         self.editor = editor
@@ -1271,6 +1315,7 @@ final class BoardCanvasView: NSView {
             case (true, .board): "Neues Board"
             case (true, .column): "Neue Spalte"
             case (true, .tasks): "Neue Aufgabenliste"
+            case (true, .shape): "Neue Form"
             case (false, .tasks): "Aufgaben bearbeiten"
             case (false, .swatch): "Titel bearbeiten"
             case (true, _): isNote ? "Neuer Notizzettel" : "Neue Textkarte"
@@ -1341,7 +1386,13 @@ final class BoardCanvasView: NSView {
             layoutEditor()
             return
         }
-        let needed = CardEditor.height(for: text, width: card.width) + 2 * CardLayer.textInset.height
+        if card.kind == .shape {
+            // Formen behalten ihre Größe; langer Text wird im Editor gescrollt und auf der Karte gekürzt.
+            refresh(card)
+            model?.scheduleSave()
+            return
+        }
+        let needed = CardEditor.height(for: text, width: card.width, font: CardFonts.font(CardFont.named(card.font))) + 2 * CardLayer.textInset.height
         if needed > card.height { card.height = needed }
         refresh(card)
         layoutEditor()
@@ -1361,6 +1412,12 @@ final class BoardCanvasView: NSView {
         }
         if card.kind == .swatch {
             canvasRect = CGRect(x: card.x, y: card.y + card.height - SwatchLayout.textHeight, width: card.width, height: SwatchLayout.textHeight)
+        }
+        if card.kind == .shape {
+            // Der Editor steht über dem Textbereich der Form (der Editor rückt selbst um textInset ein).
+            let inner = ShapeGeometry.textRect(ShapeKind.named(card.shape), size: CGSize(width: card.width, height: card.height))
+            canvasRect = inner.offsetBy(dx: card.x, dy: card.y)
+                .insetBy(dx: -CardLayer.textInset.width, dy: -CardLayer.textInset.height)
         }
         let r = viewport.viewRect(fromCanvas: canvasRect, viewSize: bounds.size)
         editor.place(viewRect: r, canvasSize: canvasRect.size)
@@ -1388,7 +1445,7 @@ final class BoardCanvasView: NSView {
             let id = card.uid
             var actions: [NSAccessibilityCustomAction] = []
             switch card.kind {
-            case .text:
+            case .text, .shape:
                 actions.append(NSAccessibilityCustomAction(name: "Bearbeiten") { [weak self] in
                     MainActor.assumeIsolated { self?.beginEditing(id) }
                     return true
@@ -1447,6 +1504,11 @@ final class BoardCanvasView: NSView {
                         return true
                     })
                 }
+            case .sticker:
+                actions.append(NSAccessibilityCustomAction(name: "Emoji ändern") { [weak self] in
+                    MainActor.assumeIsolated { self?.showStickerPicker(for: id) }
+                    return true
+                })
             case .arrow, .stroke:
                 break
             }
@@ -1516,6 +1578,11 @@ final class BoardCanvasView: NSView {
         case .swatch:
             let value = SwatchColor(hex: card.swatch)?.text(SwatchFormat.named(card.swatchFormat)) ?? card.swatch
             return card.text.isEmpty ? "Farbkarte \(value)" : "Farbkarte \(card.text), \(value)"
+        case .sticker:
+            return "Sticker \(StickerSet.clean(card.text))"
+        case .shape:
+            let shape = ShapeKind.named(card.shape).title
+            return card.text.isEmpty ? "Form \(shape)" : "Form \(shape): \(card.text)"
         }
     }
 

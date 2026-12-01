@@ -13,13 +13,18 @@ final class CardEditor: NSView, NSTextViewDelegate {
     /// Bearbeiten bleibt im Fenster nur ein Schritt „Bearbeiten“ (S-022).
     private let typingUndo = UndoManager()
 
-    init(text: String, textColor: NSColor = .labelColor, onChange: @escaping (String) -> Void, onEnd: @escaping () -> Void) {
+    /// Abstand des Textes zum Rand des Editors (Flächenpunkte).
+    var inset = CardLayer.textInset
+
+    init(text: String, textColor: NSColor = .labelColor, font: NSFont = .systemFont(ofSize: CardLayer.fontSize),
+         alignment: NSTextAlignment = .natural, onChange: @escaping (String) -> Void, onEnd: @escaping () -> Void) {
         self.onChange = onChange
         self.onEnd = onEnd
         textView = NSTextView(frame: .zero)
         super.init(frame: .zero)
         textView.string = text
-        textView.font = .systemFont(ofSize: CardLayer.fontSize)
+        textView.font = font
+        textView.alignment = alignment
         textView.textColor = textColor
         textView.insertionPointColor = textColor
         textView.drawsBackground = false
@@ -72,7 +77,6 @@ final class CardEditor: NSView, NSTextViewDelegate {
     func place(viewRect: CGRect, canvasSize: CGSize) {
         frame = viewRect
         bounds = CGRect(origin: .zero, size: canvasSize)
-        let inset = CardLayer.textInset
         scroll.frame = CGRect(origin: .zero, size: canvasSize).insetBy(dx: inset.width, dy: inset.height)
         textView.minSize = NSSize(width: 0, height: scroll.contentSize.height)
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
@@ -98,10 +102,10 @@ final class CardEditor: NSView, NSTextViewDelegate {
     }
 
     /// Höhe, die ein Text bei gegebener Kartenbreite braucht (Flächenpunkte, ohne Ränder).
-    static func height(for text: String, width: Double) -> Double {
+    static func height(for text: String, width: Double, font: NSFont = .systemFont(ofSize: CardLayer.fontSize)) -> Double {
         let w = max(width - 2 * Double(CardLayer.textInset.width), 1)
         let s = NSAttributedString(string: text.isEmpty ? " " : text + (text.hasSuffix("\n") ? " " : ""),
-                                   attributes: [.font: NSFont.systemFont(ofSize: CardLayer.fontSize)])
+                                   attributes: [.font: font])
         let r = s.boundingRect(with: NSSize(width: w, height: .greatestFiniteMagnitude),
                                options: [.usesLineFragmentOrigin, .usesFontLeading])
         return ceil(Double(r.height)) + 2

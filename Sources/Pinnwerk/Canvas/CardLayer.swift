@@ -21,6 +21,10 @@ nonisolated final class CardLayer: CALayer {
     private var imageLayer: CALayer?
     /// Nur bei Strichen: der Strich als Pfad, ohne Kartenfläche, Rand und Schatten (S-044).
     private var strokeLayer: CAShapeLayer?
+    /// Nur bei Formen (S-060): der Umriss als Fläche mit Rand.
+    private var shapeLayer: CAShapeLayer?
+    /// Für den Selbsttest: der gezeichnete Umriss einer Form.
+    var shapePath: CGPath? { shapeLayer?.path }
 
     /// Was die Karte zeigt. Text- und Linkkarten zeichnen ihn, Bildkarten zeigen ihr Bild.
     private(set) var content: CardContent = .text("")
@@ -45,6 +49,14 @@ nonisolated final class CardLayer: CALayer {
             textLayer.tint = tint
             textLayer.setNeedsDisplay()
             restyle()
+        }
+    }
+    /// Schriftart des Textes (S-061).
+    var font: CardFont = .system {
+        didSet {
+            guard oldValue != font else { return }
+            textLayer.font = font
+            textLayer.setNeedsDisplay()
         }
     }
     var isEditing = false {
@@ -120,6 +132,23 @@ nonisolated final class CardLayer: CALayer {
             layoutStroke()
             restyle()
         }
+        if case .shape = content {
+            if shapeLayer == nil {
+                let layer = CAShapeLayer()
+                layer.anchorPoint = .zero
+                layer.actions = ["path": NSNull(), "fillColor": NSNull(), "strokeColor": NSNull(), "bounds": NSNull(),
+                                 "position": NSNull(), "lineWidth": NSNull()]
+                insertSublayer(layer, below: textLayer)
+                shapeLayer = layer
+            }
+            layoutShape()
+            restyle()
+        } else if shapeLayer != nil {
+            shapeLayer?.removeFromSuperlayer()
+            shapeLayer = nil
+            restyle()
+        }
+        if case .sticker = content { restyle() }
         textLayer.frame = textFrame
         textLayer.setNeedsDisplay()
         if content.wantsImage || content == .image(missing: true) {
@@ -157,6 +186,8 @@ nonisolated final class CardLayer: CALayer {
         if case .media = content { return bounds }
         if case .tasks = content { return bounds }
         if case .swatch = content { return bounds }
+        if case .sticker = content { return bounds }
+        if case .shape(let shape, _) = content { return ShapeGeometry.textRect(shape, size: bounds.size) }
         if case .linkPreview = content {
             let top = max(0, bounds.height - CardGeometry.linkPreviewTextHeight)
             return CGRect(x: Self.textInset.width, y: top + 10, width: max(bounds.width - 2 * Self.textInset.width, 1),
@@ -167,9 +198,14 @@ nonisolated final class CardLayer: CALayer {
 
     func update(frame rect: CGRect) {
         frame = rect
-        shadowPath = CGPath(roundedRect: bounds, cornerWidth: Self.cornerRadius,
-                            cornerHeight: Self.cornerRadius, transform: nil)
+        if case .shape(let shape, _) = content {
+            shadowPath = ShapeGeometry.path(shape, in: bounds)
+        } else {
+            shadowPath = CGPath(roundedRect: bounds, cornerWidth: Self.cornerRadius,
+                                cornerHeight: Self.cornerRadius, transform: nil)
+        }
         textLayer.frame = textFrame
+        layoutShape()
         layoutImage()
         layoutStroke()
         layoutHandle()
@@ -201,6 +237,12 @@ nonisolated final class CardLayer: CALayer {
         let local = StrokeGeometry.points(points, in: CGRect(origin: .zero, size: bounds.size), pen: pen)
         strokeLayer.path = StrokeGeometry.path(through: local)
         strokeLayer.lineWidth = pen.width
+    }
+
+    private func layoutShape() {
+        guard let shapeLayer, case .shape(let shape, _) = content else { return }
+        shapeLayer.frame = bounds
+        shapeLayer.path = ShapeGeometry.path(shape, in: bounds)
     }
 
     /// Ränder und Griff bleiben auf dem Bildschirm gleich dick, egal bei welcher Zoomstufe.
@@ -247,6 +289,45 @@ nonisolated final class CardLayer: CALayer {
                 handleLayer.fillColor = (isActive ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).cgColor
             }
             handleLayer.isHidden = !isSelected || isLocked || !canResize
+            lockLayer.isHidden = !isLocked
+            return
+        }
+        if case .sticker = content {
+            // Ein Sticker ist nur das Emoji; ausgewählt zeigt er einen dünnen Rahmen.
+            appearance.performAsCurrentDrawingAppearance {
+                backgroundColor = nil
+                shadowOpacity = 0
+                borderColor = (isActive ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).withAlphaComponent(0.8).cgColor
+                borderWidth = isSelected || isDropTarget ? 1.5 / zoom : 0
+                handleLayer.fillColor = (isActive ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).cgColor
+            }
+            handleLayer.isHidden = !isSelected || isLocked || !canResize
+            lockLayer.isHidden = !isLocked
+            return
+        }
+        if let shapeLayer {
+            // Form: Fläche und Rand folgen dem Umriss, die Karte selbst ist durchsichtig.
+            appearance.performAsCurrentDrawingAppearance {
+                backgroundColor = nil
+                borderWidth = 0
+                shadowOpacity = 1
+                shapeLayer.fillColor = CardPalette.fill(tint).cgColor
+                if isSelected || isEditing || isDropTarget {
+                    shapeLayer.strokeColor = (isActive || isEditing || isDropTarget ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).cgColor
+                    shapeLayer.lineWidth = (isDropTarget ? 3 : 2) / zoom
+                } else if let tint, !highContrast {
+                    shapeLayer.strokeColor = CardPalette.border(tint).cgColor
+                    shapeLayer.lineWidth = 1 / zoom
+                } else {
+                    shapeLayer.strokeColor = (highContrast ? NSColor.labelColor : NSColor.separatorColor).cgColor
+                    shapeLayer.lineWidth = (highContrast ? 1.5 : 1) / zoom
+                }
+                shadowColor = NSColor.black.withAlphaComponent(dark ? 0.35 : 0.08).cgColor
+                shadowRadius = (isEditing ? 8 : 3) / zoom
+                shadowOffset = CGSize(width: 0, height: (isEditing ? 3 : 1) / zoom)
+                handleLayer.fillColor = (isActive ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).cgColor
+            }
+            handleLayer.isHidden = !isSelected || isEditing || isLocked || !canResize
             lockLayer.isHidden = !isLocked
             return
         }
@@ -312,6 +393,7 @@ nonisolated final class CardTextLayer: CALayer {
     var content: CardContent = .text("")
     var appearance: NSAppearance?
     var tint: CardColor?
+    var font: CardFont = .system
     var hidesText = false
     /// Nur Karten in Sichtweite zeichnen ihren Text (S-014). Ausstehendes wird nachgeholt.
     var drawingEnabled = false {
@@ -338,6 +420,7 @@ nonisolated final class CardTextLayer: CALayer {
         content = other?.content ?? .text("")
         appearance = other?.appearance
         tint = other?.tint
+        font = other?.font ?? .system
         hidesText = other?.hidesText ?? false
         super.init(layer: layer)
     }
@@ -356,10 +439,14 @@ nonisolated final class CardTextLayer: CALayer {
             switch content {
             case .text(let text):
                 let string = NSAttributedString(string: text, attributes: [
-                    .font: NSFont.systemFont(ofSize: CardLayer.fontSize),
+                    .font: CardFonts.font(font),
                     .foregroundColor: CardPalette.text(tint),
                 ])
                 string.draw(with: bounds, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            case .sticker(let emoji):
+                drawSticker(emoji)
+            case .shape(_, let text):
+                drawShapeText(text)
             case .link(let title, let domain):
                 drawLink(title: title, domain: domain)
             case .image(let missing):
@@ -383,6 +470,29 @@ nonisolated final class CardTextLayer: CALayer {
             }
         }
         NSGraphicsContext.current = previous
+    }
+
+    /// Sticker (S-059): das Emoji, so groß wie die Karte.
+    private func drawSticker(_ emoji: String) {
+        let size = max(8, min(bounds.width, bounds.height) * 0.82)
+        let string = NSAttributedString(string: emoji, attributes: [.font: NSFont.systemFont(ofSize: size)])
+        let s = string.size()
+        string.draw(at: CGPoint(x: (bounds.width - s.width) / 2, y: (bounds.height - s.height) / 2))
+    }
+
+    /// Form (S-060): Text mittig im Textbereich der Form; leer ein grauer Hinweis.
+    private func drawShapeText(_ text: String) {
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        let empty = text.isEmpty
+        let string = NSAttributedString(string: empty ? "Text" : text, attributes: [
+            .font: CardFonts.font(font),
+            .foregroundColor: empty ? CardPalette.secondaryText(tint).withAlphaComponent(0.5) : CardPalette.text(tint),
+            .paragraphStyle: style,
+        ])
+        let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .truncatesLastVisibleLine]
+        let height = min(bounds.height, ceil(string.boundingRect(with: bounds.size, options: options).height))
+        string.draw(with: CGRect(x: 0, y: (bounds.height - height) / 2, width: bounds.width, height: height), options: options)
     }
 
     /// Linkkarte (S-018): Link-Symbol, Titel halbfett, darunter die Domain in Grau.
@@ -473,7 +583,7 @@ nonisolated final class CardTextLayer: CALayer {
     private func drawTasks(_ rows: [TaskRow]) {
         let shown = rows.isEmpty ? [TaskRow(text: "Aufgabe", done: false, due: "", overdue: false)] : rows
         let layout = TaskLayout(width: bounds.width, count: shown.count)
-        let font = NSFont.systemFont(ofSize: CardLayer.fontSize)
+        let font = CardFonts.font(self.font)
         let small = NSFont.systemFont(ofSize: 11)
         let accent = tint.map(CardPalette.ink) ?? NSColor.controlAccentColor
         for (i, row) in shown.enumerated() {
@@ -586,8 +696,8 @@ nonisolated final class CardTextLayer: CALayer {
 
     /// Spalte (S-035): Titel oben, leer ein Hinweis in der Mitte.
     private func drawColumn(title: String, empty: Bool) {
-        let font = NSFont.systemFont(ofSize: CardLayer.fontSize, weight: .semibold)
-        line(title.isEmpty ? "Titel" : title, font: font, color: title.isEmpty ? CardPalette.secondaryText(tint) : CardPalette.text(tint), y: 2)
+        let titleFont = CardFonts.font(font, weight: .semibold)
+        line(title.isEmpty ? "Titel" : title, font: titleFont, color: title.isEmpty ? CardPalette.secondaryText(tint) : CardPalette.text(tint), y: 2)
         guard empty else { return }
         let hint = NSAttributedString(string: "Karten hierher ziehen", attributes: [
             .font: NSFont.systemFont(ofSize: 11), .foregroundColor: CardPalette.secondaryText(tint),
@@ -647,6 +757,9 @@ nonisolated enum CardContent: Equatable, Sendable {
     /// Phase 11: Aufgabenliste (S-050) und Farbkarte (S-052).
     case tasks([TaskRow])
     case swatch(r: Double, g: Double, b: Double, name: String, value: String)
+    /// Gestalten: Sticker (S-059) und Form mit Text (S-060).
+    case sticker(String)
+    case shape(ShapeKind, text: String)
 
     var isStroke: Bool { if case .stroke = self { true } else { false } }
 
@@ -677,7 +790,16 @@ nonisolated enum CardContent: Equatable, Sendable {
 /// Abstand, Anzahl und Versatz (S-014).
 nonisolated final class DotGridLayer: CALayer {
     var viewport = Viewport() { didSet { relayout() } }
-    var dotColor: CGColor = CGColor(gray: 0.5, alpha: 0.5) { didSet { dot.backgroundColor = dotColor } }
+    var dotColor: CGColor = CGColor(gray: 0.5, alpha: 0.5) {
+        didSet {
+            dot.backgroundColor = dotColor
+            lines.strokeColor = dotColor.copy(alpha: dotColor.alpha * 0.35)
+        }
+    }
+    /// S-058: Punkte, Linien, Karo oder leer. Linien und Karo sind ein Pfad, der beim
+    /// Verschieben neu berechnet wird (wenige Dutzend Linien, das kostet kaum etwas).
+    var pattern: BoardPattern = .dots { didSet { if oldValue != pattern { relayout() } } }
+    private let lines = CAShapeLayer()
 
     private let columns = CAReplicatorLayer()
     private let rows = CAReplicatorLayer()
@@ -699,6 +821,11 @@ nonisolated final class DotGridLayer: CALayer {
         rows.addSublayer(dot)
         columns.addSublayer(rows)
         addSublayer(columns)
+        lines.anchorPoint = .zero
+        lines.fillColor = nil
+        lines.lineWidth = 1
+        lines.actions = ["path": NSNull(), "position": NSNull(), "bounds": NSNull(), "hidden": NSNull(), "strokeColor": NSNull()]
+        addSublayer(lines)
     }
 
     override init(layer: Any) { super.init(layer: layer) }
@@ -714,8 +841,14 @@ nonisolated final class DotGridLayer: CALayer {
         let zoom = viewport.zoom
         let size = bounds.size
         // UX 1: unter 25 % kein Raster, es würde flimmern.
-        columns.isHidden = zoom < 0.25 || size.width < 1
-        guard !columns.isHidden else { return }
+        let hidden = zoom < 0.25 || size.width < 1 || pattern == .plain
+        columns.isHidden = hidden || pattern != .dots
+        lines.isHidden = hidden || pattern == .dots
+        guard !hidden else { return }
+        if pattern != .dots {
+            relayoutLines(zoom: zoom, size: size)
+            return
+        }
         var spacing = 24.0
         while spacing * zoom < 16 { spacing *= 2 }
         let step = spacing * zoom
@@ -731,5 +864,37 @@ nonisolated final class DotGridLayer: CALayer {
         rows.instanceTransform = CATransform3DMakeTranslation(0, step, 0)
         dot.position = CGPoint(x: offset(Double(origin.x)) - Self.dotSize / 2,
                                y: offset(Double(origin.y)) - Self.dotSize / 2)
+    }
+
+    /// Linien (waagerecht, wie liniertes Papier) oder Karo (waagerecht und senkrecht).
+    private func relayoutLines(zoom: Double, size: CGSize) {
+        var spacing = pattern == .lines ? 32.0 : 24.0
+        while spacing * zoom < 16 { spacing *= 2 }
+        let step = spacing * zoom
+        let origin = viewport.viewPoint(fromCanvas: .zero, viewSize: size)
+        func start(_ v: Double) -> Double {
+            var o = fmod(v, step)
+            if o > 0 { o -= step }
+            return o
+        }
+        lines.frame = bounds
+        let path = CGMutablePath()
+        var y = start(Double(origin.y))
+        while y <= Double(size.height) {
+            let py = (y.rounded() + 0.5)
+            path.move(to: CGPoint(x: 0, y: py))
+            path.addLine(to: CGPoint(x: size.width, y: py))
+            y += step
+        }
+        if pattern == .grid {
+            var x = start(Double(origin.x))
+            while x <= Double(size.width) {
+                let px = (x.rounded() + 0.5)
+                path.move(to: CGPoint(x: px, y: 0))
+                path.addLine(to: CGPoint(x: px, y: size.height))
+                x += step
+            }
+        }
+        lines.path = path
     }
 }

@@ -802,6 +802,122 @@ UX:
 - Words: „Informationen“, „Keine Karte ausgewählt“, „Position fixieren“
 Status: done
 
+## Sicherheit (nach Phase 11)
+
+### S-054 Löschen legt in den Papierkorb
+Als Nutzer lösche ich Karten oder ein Board und kann sie 30 Tage lang zurückholen.
+Screens: loeschen-dialog
+Depends: S-003, S-022
+Acceptance:
+- [self] Löschen auf der Fläche (⌫, Kontextmenü), im Fach „Unsortiert“ und „Board löschen …“ legt das Gelöschte in den Papierkorb. Ausschneiden, Radieren und das Entfernen leerer Karten nicht.
+- [self] ⌘Z holt Karten wie bisher zurück; der Eintrag verschwindet dann aus der Liste, nach ⌘⇧Z ist er wieder da.
+- [unit] Board-Karten nehmen ihre Unterboards mit, auch wenn das Aufräumen beim Start die Unterboards schon entfernt hat.
+- [unit] Bild- und Audiodateien von Einträgen bleiben beim Aufräumen erhalten.
+- [unit] Eine Datenbank aus Schema 6 geht mit Schema 7 ohne Verlust auf; vorher legt Pinnwerk eine Kopie in „Sicherungen/Datenbank vor Schema 7“ an.
+UX:
+- Words: Rückfrage „„Reiseideen“ löschen?“, Knopf „In den Papierkorb“, Satz „Dort kannst du es 30 Tage lang zurückholen.“
+Status: done
+
+### S-055 Papierkorb ansehen und zurücklegen
+Als Nutzer sehe ich gelöschte Karten und Boards und lege sie zurück oder lösche sie endgültig.
+Screens: papierkorb
+Depends: S-054
+Acceptance:
+- [self] „Ablage ▸ Papierkorb …“ oder das Papierkorb-Symbol unten in der Seitenleiste öffnet das Sheet.
+- [snap] Je Eintrag: Titel, „N Karten aus „Board““ bzw. „Board mit N Karten“, wann gelöscht, wie lange noch.
+- [self] „Zurücklegen“ legt Karten mit derselben ID auf ihr Board (fehlt es, in ein neues Board mit dem alten Namen), Boards samt Unterboards oben in die Seitenleiste; das Board wird geöffnet, ein Hinweis nennt das Ergebnis. Vorhandenes wird nie überschrieben.
+- [self] „Endgültig löschen …“ (Kontextmenü) und „Papierkorb leeren …“ fragen nach. Die Dateien räumt der nächste Start auf.
+- [unit] Beim Start verschwinden Einträge, die älter als 30 Tage sind.
+UX:
+- Flow: Papierkorb-Symbol oder Ablage-Menü → Sheet → „Zurücklegen“ → Sheet schließt, Board mit dem Inhalt ist offen
+- Surface: Sheet (kurze Aufgabe, die endet)
+- States: leer „Der Papierkorb ist leer“; ab acht Einträgen scrollt die Liste
+- Words: „Papierkorb“, „Zurücklegen“, „Endgültig löschen …“, „Papierkorb leeren …“, „Fertig“
+Status: done
+
+### S-056 Tägliche automatische Sicherung
+Als Nutzer habe ich jeden Tag eine Sicherung aller Boards, ohne daran zu denken.
+Screens: einstellungen-sicherung
+Depends: S-027
+Acceptance:
+- [unit] Beim Start und stündlich: Gibt es für heute keine „Automatische Sicherung JJJJ-MM-TT“, schreibt Pinnwerk sie im Hintergrund.
+- [unit] Danach bleiben die neuesten 14 automatischen Sicherungen; ältere kommen in den Papierkorb des Macs. Andere Dateien im Ordner (auch „Vor dem Ersetzen …“) bleiben unberührt.
+- [unit] Fehlt der Ordner auf einer nicht angeschlossenen Platte, entsteht kein Ordner auf der internen; ein Hinweis meldet es.
+- [self] „Ablage ▸ Jetzt sichern“ und „Jetzt sichern“ in den Einstellungen schreiben sofort; Testläufe sichern nie von selbst.
+Status: done
+
+### S-057 Sicherungsordner wählen und wiederherstellen
+Als Nutzer wähle ich den Ordner der Sicherungen (z. B. eine externe Platte) und spiele eine Sicherung zurück.
+Screens: einstellungen-sicherung
+Depends: S-056, S-028
+Acceptance:
+- [snap] Einstellungen (⌘,) ▸ „Sicherung“: Schalter „Täglich automatisch sichern“, Ordner mit „Ändern …“, „Standardordner verwenden“, Liste der Sicherungen im Ordner, „Jetzt sichern“, „Im Finder zeigen“.
+- [self] „Wiederherstellen …“ öffnet „Sicherung importieren“ mit „Boards hinzufügen“ oder „Alle Boards ersetzen“.
+- [manual] Ordner auf einer externen Platte wählen, Platte abziehen, Pinnwerk starten: Hinweis statt Fehler.
+UX:
+- Surface: Settings-Fenster, Tab „Sicherung“ (eine Einstellung, die man selten ändert)
+- Words: „Täglich automatisch sichern“, „Ordner“, „Ändern …“, „Standardordner verwenden“, „Sicherungen in diesem Ordner“, „Jetzt sichern“, „Wiederherstellen …“, „Im Finder zeigen“
+Status: done
+
+## Gestalten (nach Phase 11)
+
+### S-058 Hintergrund pro Board
+Als Nutzer gebe ich jedem Board ein eigenes Muster (Punkte, Linien, Karo, leer), eine Farbe oder ein Bild.
+Screens: hintergrund, hintergrund-bild
+Depends: S-053
+Acceptance:
+- [snap] Ohne ausgewählte Karte zeigt der Informationsbereich das Board mit „Hintergrund“: Muster, Farbe, Bild „Wählen …“ / „Ändern …“ / „Entfernen“.
+- [snap] Karo auf Hellblau und ein Hintergrundbild sehen in Hell und Dunkel gut aus; das Bild ist im Dunkelmodus gedämpft.
+- [self] Jedes Muster gilt sofort auf der Fläche; Farbe und Bild lassen sich mit ⌘Z widerrufen; ein anderes Board behält seinen eigenen Hintergrund.
+- [self] Das Aufräumen unbenutzter Bilder lässt Hintergrundbilder liegen.
+- [unit] Schema 7 → 8 ohne Verlust; Sicherung und Papierkorb behalten Muster, Farbe und Bild; fehlt das Bild in der Sicherung, bleibt der Hintergrund ohne Bild.
+UX:
+- Flow: Darstellung ▸ Hintergrund ▸ Muster/Farbe/Bild wählen …, oder Informationsbereich ohne Auswahl → Fläche ändert sich sofort → ⌘Z widerruft
+- Surface: Informationsbereich (Einstellung des gezeigten Boards, man sieht das Ergebnis daneben)
+- Words: „Hintergrund“, „Muster“, „Punkte“, „Linien“, „Karo“, „Leer“, „Farbe“, „Standard“, „Bild“, „Wählen …“, „Ändern …“, „Entfernen“, „Bild wählen …“, „Bild entfernen“, Widerrufen „Hintergrund ändern“
+Status: done
+
+### S-059 Sticker
+Als Nutzer lege ich Emojis als frei platzierbare Sticker auf die Fläche.
+Screens: gestalten
+Acceptance:
+- [snap] Sticker haben keinen Kartenhintergrund und keinen Schatten; ausgewählt zeigen sie einen dünnen Rahmen.
+- [self] Werkzeug „Sticker“ legt einen Stern an und öffnet die Emoji-Auswahl; „Emoji ändern …“ übernimmt nur das erste Emoji; ⌘Z holt das alte zurück.
+- [self] Ein gelöschter Sticker liegt im Papierkorb.
+- [unit] Nur ein Emoji, auch zusammengesetzte (Familie, Flagge); leer wird ⭐️.
+UX:
+- Flow: Werkzeug „Sticker“ oder Karte ▸ Neuer Sticker → Emoji-Auswahl als Popover → Klick setzt das Emoji; Doppelklick auf einen Sticker öffnet sie wieder
+- Surface: Popover an der Karte (eine Auswahl, die zu einer Karte gehört); dazu das Emoji-Raster im Informationsbereich
+- Words: „Sticker“, „Neuer Sticker“, „Emoji ändern …“, „Anderes Emoji“, „Übernehmen“
+Status: done
+
+### S-060 Formen mit Text
+Als Nutzer lege ich Kreis, Rechteck, Wolke oder Sprechblase an und schreibe Text hinein.
+Screens: gestalten
+Acceptance:
+- [snap] Die Form ist gefüllt in ihrer Farbe, der Text steht zentriert im Inneren; die Auswahl folgt dem Umriss.
+- [self] Jede der vier Formen wird angelegt und gezeichnet; eine neue Form startet mit der Texteingabe; Text ändert die Größe nicht.
+- [self] „Form ▸“ wechselt die Form und behält den Text; ⌘Z holt die alte zurück; Formen lassen sich färben.
+- [unit] Umriss liegt in der Karte, der Textbereich liegt im Umriss.
+UX:
+- Flow: Werkzeug „Form“ (Rechtsklick wählt die Form) oder Karte ▸ Neue Form ▸ … → Text tippen → Esc beendet
+- Surface: inline auf der Fläche; Form wechseln im Kontextmenü und im Informationsbereich
+- Words: „Form“, „Neue Form“, „Kreis“, „Rechteck“, „Wolke“, „Sprechblase“
+Status: done
+
+### S-061 Schriftart pro Karte
+Als Nutzer stelle ich für Text-, Form-, Spalten- und Aufgabenkarten Handschrift, Serif oder Mono ein.
+Screens: gestalten
+Acceptance:
+- [snap] Informationsbereich ▸ „Schrift“ mit Standard, Handschrift, Serif, Mono; die Karten zeigen die Schrift.
+- [self] Schrift setzen ändert Karte und Ebene; eine Textkarte wächst, wenn der Text mehr Platz braucht; ⌘Z holt die alte zurück.
+- [self] Sticker und Bilder bekommen keine Schrift; Kopieren behält die Schrift.
+UX:
+- Flow: Karte ▸ Schrift ▸ …, Kontextmenü „Schrift ▸“ oder Informationsbereich → sofort sichtbar → ⌘Z widerruft
+- Surface: Informationsbereich und Menü (ändert einen Wert der Auswahl)
+- Words: „Schrift“, „Standard“, „Handschrift“, „Serif“, „Mono“, Widerrufen „Schrift ändern“
+Status: done
+
 ---
 
 ## Abdeckung des Briefs
@@ -831,7 +947,9 @@ Text-, Bild- und Linkkarten mit eigenem Titel, frei platziert und in der Größe
 verändert. Ab Phase 9 Unterboards, Spalten, Fach „Unsortiert“; ab Phase 10a Notizzettel,
 Kartenfarben, Pfeile und Boards mit Farbe und Symbol (Board „Wochenende am See“); ab Phase 10b
 Striche mit allen drei Stiften (Kreis, Sonne, Wellen, Leuchtstift); ab Phase 10c eine Linkkarte
-mit Vorschaubild, eine Audiokarte (erzeugter Ton) und eine Spotify-Karte. Keine Tags,
+mit Vorschaubild, eine Audiokarte (erzeugter Ton) und eine Spotify-Karte; seit „Gestalten“
+das Board „Ideenwand“ (Karo auf Hellblau, vier Formen, drei Sticker, Karten in Handschrift,
+Serif und Mono) und ein Hintergrundbild auf „Lesestoff“. Keine Tags,
 denn die kann man noch nicht anlegen.
 
 ## Später

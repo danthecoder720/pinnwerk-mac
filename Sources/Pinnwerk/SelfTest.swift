@@ -190,6 +190,8 @@ enum SelfTest {
         await drawing(model, canvas)
         await listening(model, canvas)
         await planning(model, canvas)
+        await safety(model, canvas)
+        await design(model, canvas)
         menus()
         symbols()
 
@@ -1645,6 +1647,270 @@ enum SelfTest {
         canvas.select([])
         check("S-053 ohne Auswahl ist er leer", model.selectedCards.isEmpty)
         model.inspectorOpen = false
+    }
+
+    // MARK: Papierkorb und automatische Sicherung (S-054 bis S-057)
+
+    private static func safety(_ model: AppModel, _ canvas: BoardCanvasView) async {
+        let context = model.container.mainContext
+        let home = model.addBoard(rename: false)
+        model.rename(home.uid, to: "Papierkorb-Test")
+        model.selectedBoard = home.uid
+        guard await waitFor({ canvas.board?.uid == home.uid }), let undo = canvas.undoManager else {
+            return check("Papierkorb-Test: Fläche bereit", false)
+        }
+        canvas.window?.makeFirstResponder(canvas)
+        canvas.setViewport(Viewport(centerX: 300, centerY: 250, zoom: 1))
+        undo.removeAllActions()
+        model.emptyTrash()
+        func make(_ text: String, x: Double) -> Card {
+            let c = Card(kind: .text, x: x, y: 100)
+            c.text = text
+            context.insert(c)
+            c.board = home
+            return c
+        }
+        let a = make("Hütte am See", x: 100), b = make("Zug", x: 400)
+        model.saveNow()
+        canvas.reloadCards()
+
+        // S-054 Löschen legt die Karten in den Papierkorb
+        canvas.select([a.uid, b.uid])
+        canvas.deleteSelection()
+        var items = model.trashItems()
+        check("S-054 gelöschte Karten liegen im Papierkorb", items.count == 1 && items.first?.cardCount == 2
+              && items.first?.title == "Hütte am See" && items.first?.originName == "Papierkorb-Test", "\(items.count)")
+        undo.undo()
+        check("S-054 nach ⌘Z zeigt der Papierkorb den Eintrag nicht mehr", model.trashItems().isEmpty && canvas.card(a.uid) != nil)
+        undo.redo()
+        check("S-054 nach ⌘⇧Z ist der Eintrag wieder da", model.trashItems().count == 1 && canvas.card(a.uid) == nil)
+        undo.undo()
+
+        // S-055 Zurücklegen
+        canvas.select([a.uid, b.uid])
+        canvas.deleteSelection()
+        items = model.trashItems()
+        if let item = items.first {
+            let result = model.restoreFromTrash(item)
+            check("S-055 Zurücklegen bringt die Karten mit derselben ID auf ihr Board",
+                  result?.cards == 2 && canvas.card(a.uid)?.text == "Hütte am See" && canvas.card(b.uid) != nil
+                  && model.selectedBoard == home.uid && model.trashItems().isEmpty)
+            check("S-055 danach dreht ⌘Z nichts zurück", !undo.canUndo)
+            check("S-055 Hinweis nennt das Ergebnis", model.notice == "2 Karten sind wieder da.", model.notice ?? "–")
+        } else {
+            check("S-055 Zurücklegen", false, "kein Eintrag")
+        }
+
+        // Ausschneiden legt nichts in den Papierkorb
+        canvas.select([b.uid])
+        canvas.deleteSelection(actionName: "Ausschneiden")
+        check("S-054 Ausschneiden legt nichts in den Papierkorb", model.trashItems().isEmpty)
+        undo.undo()
+
+        // Bilddateien bleiben, solange der Eintrag im Papierkorb liegt
+        let photo = URL(fileURLWithPath: "/tmp/Pinnwerk-trash-\(UUID().uuidString).jpg")
+        TestImages.write(to: photo, width: 300, height: 200, hue: 0.3)
+        let imported = await canvas.importImages([photo], at: CGPoint(x: 700, y: 120))
+        try? FileManager.default.removeItem(at: photo)
+        if let image = imported.first {
+            let file = image.imageFile
+            canvas.select([image.uid])
+            canvas.deleteSelection()
+            model.saveNow()
+            model.moveUnusedImagesToTrash()
+            check("S-054 das Bild einer gelöschten Karte bleibt beim Aufräumen erhalten", model.images.exists(file))
+            model.emptyTrash()
+            model.moveUnusedImagesToTrash()
+            check("S-055 nach „Papierkorb leeren“ räumt der nächste Start das Bild weg", !model.images.exists(file))
+        } else {
+            check("S-054 Bild für den Papierkorb-Test", false)
+        }
+
+        // S-054 Board löschen, S-055 Board zurücklegen
+        let doomed = model.addBoard(rename: false)
+        model.rename(doomed.uid, to: "Wird gelöscht")
+        let inner = Card(kind: .text, x: 0, y: 0)
+        inner.text = "Inhalt"
+        context.insert(inner)
+        inner.board = doomed
+        let doomedID = doomed.uid
+        model.saveNow()
+        model.deleteBoard(doomed)
+        items = model.trashItems()
+        check("S-054 ein gelöschtes Board liegt im Papierkorb", model.board(doomedID) == nil
+              && items.first.map { Trash.kind(of: $0) == .board && $0.title == "Wird gelöscht" && $0.cardCount == 1 } == true)
+        if let item = items.first {
+            model.restoreFromTrash(item)
+            let back = model.board(doomedID)
+            check("S-055 das Board kommt mit seinen Karten zurück und ist ausgewählt",
+                  back?.cards.first?.text == "Inhalt" && model.selectedBoard == doomedID && back?.isNested == false)
+        }
+
+        // S-055 Sheet öffnet sich
+        model.selectedBoard = home.uid
+        _ = await waitFor({ canvas.board?.uid == home.uid })
+        canvas.select([a.uid])
+        canvas.deleteSelection()
+        model.trashOpen = true
+        let shown = await waitFor({ canvas.window?.attachedSheet != nil })
+        check("S-055 „Papierkorb …“ öffnet das Sheet", shown)
+        model.trashOpen = false
+        _ = await waitFor({ canvas.window?.attachedSheet == nil })
+        model.emptyTrash()
+        check("S-055 „Papierkorb leeren“ entfernt alle Einträge", model.trashItems().isEmpty && model.trashCount() == 0)
+
+        // S-056 Automatische Sicherung: Testläufe sichern nie von selbst und lesen keine Einstellungen
+        check("S-056 Testläufe sichern nicht automatisch", !model.autoBackupEnabled
+              && model.autoBackupFolder == Store.defaultAutoBackupFolder)
+        let folder = Store.defaultAutoBackupFolder
+        try? FileManager.default.removeItem(at: folder)
+        var outcome: AutoBackup.Outcome?
+        model.runAutoBackup(force: true) { outcome = $0 }
+        _ = await waitFor({ outcome != nil }, seconds: 10)
+        let entries = AutoBackup.entries(in: folder)
+        check("S-056 „Jetzt sichern“ schreibt die heutige Sicherung", entries.first?.url.lastPathComponent == AutoBackup.fileName(for: .now)
+              && entries.first?.isAutomatic == true, "\(String(describing: outcome))")
+        if let url = entries.first?.url, let opened = try? Backup.open(url) {
+            check("S-056 die Sicherung enthält die Boards", opened.manifest.boards.contains { $0.name == "Papierkorb-Test" })
+            opened.discard()
+        } else {
+            check("S-056 die Sicherung lässt sich öffnen", false)
+        }
+        outcome = nil
+        model.runAutoBackup(force: false) { outcome = $0 }
+        check("S-056 ausgeschaltet läuft keine Sicherung von selbst", outcome == nil && !model.autoBackupRunning)
+
+        // S-057 Wiederherstellen aus der Liste öffnet das Import-Sheet
+        if let url = entries.first?.url {
+            model.restoreAutoBackup(url)
+            let sheet = await waitFor({ model.importRequest != nil })
+            check("S-057 Wiederherstellen öffnet „Sicherung importieren“", sheet && model.importRequest?.name == url.deletingPathExtension().lastPathComponent)
+            model.cancelImport()
+            _ = await waitFor({ canvas.window?.attachedSheet == nil })
+        }
+    }
+
+    // MARK: Gestalten (S-058 bis S-061)
+
+    private static func design(_ model: AppModel, _ canvas: BoardCanvasView) async {
+        let home = model.addBoard(rename: false)
+        model.rename(home.uid, to: "Gestalten-Test")
+        model.selectedBoard = home.uid
+        guard await waitFor({ canvas.board?.uid == home.uid }), let undo = canvas.undoManager else {
+            return check("Gestalten-Test: Fläche bereit", false)
+        }
+        canvas.window?.makeFirstResponder(canvas)
+        canvas.setViewport(Viewport(centerX: 300, centerY: 250, zoom: 1))
+        undo.removeAllActions()
+        // Zwischen zwei Schritten eine Runde der Ereignisschleife, sonst fasst ⌘Z sie zusammen.
+        func settle() async { try? await Task.sleep(for: .milliseconds(30)) }
+
+        // S-058 Hintergrund: Muster, Farbe, Bild, mit ⌘Z
+        check("S-058 neues Board hat Punkte", canvas.backgroundPattern == .dots && home.background.isEmpty)
+        for pattern in BoardPattern.allCases.reversed() {
+            model.setBackground(of: home, pattern: pattern)
+            check("S-058 Muster „\(pattern.title)“ gilt auf der Fläche", canvas.backgroundPattern == pattern && home.background == pattern.rawValue)
+        }
+        model.setBackground(of: home, pattern: .grid)
+        await settle()
+        model.setBackground(of: home, color: .some(.sky))
+        check("S-058 Hintergrundfarbe gesetzt", home.backgroundColor == "sky")
+        undo.undo()
+        check("S-058 ⌘Z nimmt die Farbe zurück, das Muster bleibt", home.backgroundColor.isEmpty && home.background == BoardPattern.grid.rawValue)
+        undo.redo()
+        check("S-058 ⌘⇧Z setzt die Farbe wieder", home.backgroundColor == "sky")
+        if let data = NSImage(size: NSSize(width: 64, height: 48), flipped: false, drawingHandler: { r in
+            NSColor.systemTeal.setFill(); r.fill(); return true
+        }).tiffRepresentation, let item = try? model.images.importData(data) {
+            model.setBackground(of: home, image: item.fileName)
+            let shown = await waitFor({ canvas.backgroundImageShown })
+            check("S-058 Hintergrundbild erscheint auf der Fläche", shown && home.backgroundImage == item.fileName)
+            model.moveUnusedImagesToTrash()
+            check("S-058 Aufräumen lässt das Hintergrundbild liegen", model.images.exists(item.fileName))
+            model.setBackground(of: home, image: "")
+            check("S-058 Bild entfernen blendet es aus", !canvas.backgroundImageShown && home.backgroundImage.isEmpty)
+        } else {
+            check("S-058 Testbild anlegen", false)
+        }
+        // Ein anderes Board zeigt seinen eigenen Hintergrund.
+        let other = model.addBoard(rename: false)
+        model.selectedBoard = other.uid
+        _ = await waitFor({ canvas.board?.uid == other.uid })
+        check("S-058 ein anderes Board hat seinen eigenen Hintergrund", canvas.backgroundPattern == .dots && !canvas.backgroundImageShown)
+        model.selectedBoard = home.uid
+        _ = await waitFor({ canvas.board?.uid == home.uid })
+        check("S-058 zurück auf dem Board gilt sein Hintergrund wieder", home.backgroundColor == "sky")
+        model.setBackground(of: home, pattern: .dots, color: .some(nil))
+
+        // S-059 Sticker
+        let sticker = canvas.createSticker("🚀", at: CGPoint(x: 100, y: 100))
+        check("S-059 Sticker angelegt", sticker?.kind == .sticker && sticker?.text == "🚀"
+              && sticker?.width == StickerSet.defaultSize.width)
+        await settle()
+        if let sticker {
+            canvas.setSticker(sticker.uid, "  🎉 Party")
+            check("S-059 Emoji ändern nimmt nur das Emoji", sticker.text == "🎉" && canvas.card(sticker.uid) != nil)
+            undo.undo()
+            check("S-059 ⌘Z holt das alte Emoji zurück", sticker.text == "🚀" && canvas.card(sticker.uid) != nil)
+            await settle()
+            canvas.select([sticker.uid])
+            canvas.deleteSelection()
+            check("S-059 gelöschter Sticker liegt im Papierkorb", model.trashItems().first?.title == "🚀")
+            await settle()
+            undo.undo()
+            check("S-059 ⌘Z legt ihn zurück", canvas.card(sticker.uid) != nil)
+        }
+
+        // S-060 Formen
+        for shape in ShapeKind.allCases {
+            let card = canvas.createShape(shape, at: CGPoint(x: 400, y: 100), edit: false)
+            check("S-060 Form „\(shape.title)“ angelegt und gezeichnet", card?.kind == .shape && card?.shape == shape.rawValue
+                  && card.flatMap { canvas.layers[$0.uid]?.shapePath } != nil)
+        }
+        if let bubble = canvas.createShape(.bubble, at: CGPoint(x: 700, y: 100), edit: true) {
+            check("S-060 neue Form startet mit Texteingabe", canvas.editingID == bubble.uid)
+            if let view = canvas.window?.firstResponder as? NSTextView {
+                view.insertText("Hallo", replacementRange: view.selectedRange())
+            }
+            canvas.endEditing()
+            check("S-060 Text steht in der Form, Größe bleibt", bubble.text == "Hallo"
+                  && bubble.width == ShapeKind.bubble.defaultSize.width && bubble.height == ShapeKind.bubble.defaultSize.height)
+            await settle()
+            canvas.select([bubble.uid])
+            canvas.setShape(.cloud)
+            check("S-060 Form ändern behält den Text", bubble.shape == "cloud" && bubble.text == "Hallo")
+            undo.undo()
+            check("S-060 ⌘Z holt die alte Form zurück", canvas.card(bubble.uid)?.shape == "bubble")
+            await settle()
+            canvas.setColor(.rose)
+            check("S-060 Formen lassen sich färben", bubble.color == "rose")
+        } else {
+            check("S-060 Sprechblase angelegt", false)
+        }
+
+        // S-061 Schrift
+        let note = Card(kind: .text, x: 100, y: 400, width: 200, height: 60)
+        note.text = "Einkaufen\nBrot\nMilch\nÄpfel"
+        model.container.mainContext.insert(note)
+        note.board = home
+        model.saveNow()
+        canvas.reloadCards()
+        canvas.select([note.uid])
+        let before = note.height
+        await settle()
+        canvas.setFont(.hand)
+        check("S-061 Handschrift gesetzt, auch auf der Karte", note.font == "hand" && canvas.layers[note.uid]?.font == .hand)
+        check("S-061 die Karte wächst, wenn der Text mehr Platz braucht", note.height >= before)
+        undo.undo()
+        check("S-061 ⌘Z holt die alte Schrift zurück", canvas.card(note.uid)?.font.isEmpty == true && canvas.layers[note.uid]?.font == .system)
+        if let sticker {
+            canvas.select([note.uid, sticker.uid])
+            canvas.setFont(.mono)
+            check("S-061 Sticker bekommen keine Schrift", note.font == "mono" && sticker.font.isEmpty)
+        }
+        let copied = CardSnapshot(note)
+        check("S-061 Kopieren behält die Schrift", copied.font == "mono")
+        undo.removeAllActions()
     }
 
     private static func rightClick(_ canvas: BoardCanvasView, _ id: UUID) -> NSEvent {

@@ -40,6 +40,17 @@ nonisolated enum CardPalette {
         return dynamic(t.fill, t.fillDark)
     }
 
+    /// Hintergrund eines Boards in einer Farbe (S-058): hell wie `fill`, dunkel gedämpft.
+    static func boardBackground(_ color: CardColor?) -> NSColor {
+        guard let color else { return board }
+        let t = tones(color)
+        return NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ? rgb(t.fillDark).blended(withFraction: 0.55, of: rgb(0x1E1E1C)) ?? rgb(t.fillDark)
+                : rgb(t.fill)
+        }
+    }
+
     /// Schrift auf `fill`.
     static func text(_ color: CardColor?) -> NSColor {
         guard let color else { return .labelColor }
@@ -91,4 +102,34 @@ nonisolated enum CardPalette {
 extension CardColor {
     /// SwiftUI-Farbe für Symbole (Seitenleiste, Werkzeugleiste).
     var inkColor: Color { Color(nsColor: CardPalette.ink(self)) }
+}
+
+/// Schriftarten der Karten (S-061). Alle stammen aus macOS: Handschrift ist „Noteworthy“,
+/// Serif die Systemschrift „New York“, Mono die Systemschrift „SF Mono“.
+nonisolated enum CardFonts {
+    /// Grundgröße je Schrift: Handschrift und Serif wirken bei gleicher Punktzahl kleiner.
+    static func size(_ font: CardFont, base: CGFloat = CardLayer.fontSize) -> CGFloat {
+        switch font {
+        case .system: base
+        case .hand: base + 2
+        case .serif: base + 1
+        case .mono: base - 0.5
+        }
+    }
+
+    static func font(_ font: CardFont, base: CGFloat = CardLayer.fontSize, weight: NSFont.Weight = .regular) -> NSFont {
+        let size = size(font, base: base)
+        switch font {
+        case .system:
+            return .systemFont(ofSize: size, weight: weight)
+        case .hand:
+            let name = weight >= .semibold ? "Noteworthy-Bold" : "Noteworthy-Light"
+            return NSFont(name: name, size: size) ?? NSFont(name: "Chalkboard SE", size: size) ?? .systemFont(ofSize: size, weight: weight)
+        case .serif:
+            let base = NSFont.systemFont(ofSize: size, weight: weight)
+            return base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: size) } ?? base
+        case .mono:
+            return .monospacedSystemFont(ofSize: size, weight: weight)
+        }
+    }
 }

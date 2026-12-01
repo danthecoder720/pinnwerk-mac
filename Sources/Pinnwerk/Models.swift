@@ -42,6 +42,11 @@ final class AppModel {
     var lastSwatch: String = Store.isOverridden ? SwatchLayout.defaultHex : UserDefaults.standard.string(forKey: "lastSwatch") ?? SwatchLayout.defaultHex {
         didSet { if !Store.isOverridden { UserDefaults.standard.set(lastSwatch, forKey: "lastSwatch") } }
     }
+    /// Zuletzt gewählte Form und Formfarbe (S-060), über Neustarts gemerkt (nicht in Testläufen).
+    var lastShape: ShapeKind = Store.isOverridden ? .rectangle : ShapeKind.named(UserDefaults.standard.string(forKey: "lastShape") ?? "") {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(lastShape.rawValue, forKey: "lastShape") } }
+    }
+    var lastShapeColor: CardColor = .sky
     /// Gewählter Stift oder Radierer, über Neustarts gemerkt (nicht in Testläufen).
     var drawTool: DrawTool = Store.isOverridden ? .fineliner : DrawTool(rawValue: UserDefaults.standard.string(forKey: "drawTool") ?? "") ?? .fineliner {
         didSet { if !Store.isOverridden { UserDefaults.standard.set(drawTool.rawValue, forKey: "drawTool") } }
@@ -76,6 +81,18 @@ final class AppModel {
     /// Offenes Sheet „Sicherung importieren“ und sein Fortschritt (S-028).
     var importRequest: ImportRequest?
     var importPhase: ImportPhase?
+    /// Sheet „Papierkorb“ offen (S-055); steigt bei jeder Änderung am Papierkorb.
+    var trashOpen = false
+    var trashVersion = 0
+    /// Zählt Änderungen am Board-Hintergrund (S-058), damit der Informationsbereich neu zeichnet.
+    var backgroundVersion = 0
+    /// Automatische Sicherung (S-056): Stand für die Einstellungen.
+    var autoBackupStatus: String?
+    var autoBackupRunning = false
+    var autoBackupSettingsVersion = 0
+    @ObservationIgnored var autoBackupTimer: Timer?
+    /// Öffnet das Einstellungsfenster (gesetzt von ContentView, für Snapshots und Hinweise).
+    @ObservationIgnored var openSettingsWindow: (() -> Void)?
     @ObservationIgnored var importCancelled = false
 
     /// Der Bilder-Ordner neben der Datenbank (S-015).
@@ -276,6 +293,9 @@ final class AppModel {
     func deleteBoard(_ board: Board) {
         let list = topBoards()
         let index = list.firstIndex { $0.uid == board.uid } ?? 0
+        // S-054: Erst in den Papierkorb, dann löschen.
+        Trash.add(board: board, in: context)
+        trashVersion += 1
         for sub in BoardTree.descendants(of: board, in: context) { context.delete(sub) }
         context.delete(board)
         saveNow()
@@ -364,14 +384,18 @@ extension AppModel {
         linkSheet = nil
     }
 
-    /// Bilder und Audiodateien, auf die keine Karte mehr zeigt (gelöschte Karten und Boards), kommen beim
-    /// Start in den Papierkorb des Macs. Von dort lassen sie sich zurückholen.
+    /// Bilder und Audiodateien, auf die weder eine Karte noch ein Eintrag im Papierkorb von Pinnwerk
+    /// zeigt, kommen beim Start in den Papierkorb des Macs. Von dort lassen sie sich zurückholen.
     /// Läuft nur, wenn die Datenbank sicher gelesen wurde.
     func moveUnusedImagesToTrash() {
         removeOrphanBoards()
         guard let cards = try? container.mainContext.fetch(FetchDescriptor<Card>()) else { return }
-        let referenced = Set(cards.map(\.imageFile).filter { !$0.isEmpty })
-        let referencedAudio = Set(cards.map(\.mediaFile).filter { !$0.isEmpty })
+        // Einträge im Papierkorb (S-054) zählen mit: Ihre Dateien bleiben, bis sie ablaufen.
+        let inTrash = Trash.referencedFiles(in: container.mainContext)
+        // Hintergrundbilder der Boards (S-058) sind auch in Gebrauch.
+        let backgrounds = ((try? container.mainContext.fetch(FetchDescriptor<Board>())) ?? []).map(\.backgroundImage)
+        let referenced = Set((cards.map(\.imageFile) + backgrounds).filter { !$0.isEmpty }).union(inTrash.images)
+        let referencedAudio = Set(cards.map(\.mediaFile).filter { !$0.isEmpty }).union(inTrash.audio)
         for url in images.orphans(referenced: referenced) + audio.orphans(referenced: referencedAudio) {
             // Testläufe in /tmp räumen direkt weg, damit der Papierkorb nicht mit Testbildern volläuft.
             if Store.isOverridden {

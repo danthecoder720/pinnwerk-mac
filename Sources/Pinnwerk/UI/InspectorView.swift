@@ -10,7 +10,20 @@ struct InspectorView: View {
     var body: some View {
         let cards = model.selectedCards.compactMap { model.canvas?.cards[$0] }
         Group {
-            if cards.isEmpty {
+            if cards.isEmpty, let board = model.currentBoard {
+                // Ohne Auswahl: das Board selbst (S-058).
+                Form {
+                    Section {
+                        LabeledContent("Board", value: board.name)
+                    } footer: {
+                        Text("Wähle eine Karte, um hier Farbe, Schrift oder Fälligkeit zu ändern.")
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    BackgroundSection(board: board)
+                }
+                .formStyle(.grouped)
+            } else if cards.isEmpty {
                 ContentUnavailableView {
                     Label("Keine Karte ausgewählt", systemImage: "info.circle")
                 } description: {
@@ -27,8 +40,17 @@ struct InspectorView: View {
                     if cards.count == 1, cards[0].kind == .swatch {
                         SwatchSection(card: cards[0])
                     }
+                    if cards.count == 1, cards[0].kind == .shape {
+                        Section("Form") { ShapeRow(card: cards[0]) }
+                    }
+                    if cards.count == 1, cards[0].kind == .sticker {
+                        Section("Emoji") { StickerRow(card: cards[0]) }
+                    }
                     if cards.contains(where: { Self.colorable($0.kind) }) {
                         Section("Farbe") { ColorRow(cards: cards) }
+                    }
+                    if cards.contains(where: { CardFont.applies(to: $0.kind) }) {
+                        Section("Schrift") { FontRow(cards: cards) }
                     }
                     Section {
                         Toggle("Position fixieren", isOn: Binding(
@@ -44,7 +66,7 @@ struct InspectorView: View {
     }
 
     static func colorable(_ kind: CardKind) -> Bool {
-        [.text, .link, .column, .stroke, .audio, .tasks].contains(kind)
+        [.text, .link, .column, .stroke, .audio, .tasks, .shape].contains(kind)
     }
 
     static func kindTitle(_ card: Card) -> String {
@@ -60,6 +82,8 @@ struct InspectorView: View {
         case .audio: card.spotifyURI == nil ? "Audiokarte" : "Spotify-Karte"
         case .tasks: "Aufgabenliste"
         case .swatch: "Farbkarte"
+        case .sticker: "Sticker"
+        case .shape: "Form: \(ShapeKind.named(card.shape).title)"
         }
     }
 }
@@ -213,5 +237,65 @@ private struct SwatchSection: View {
         invalid = false
         model.canvas?.setSwatch(card.uid, parsed)
         draft = parsed.text(SwatchFormat.named(card.swatchFormat))
+    }
+}
+
+/// Schriftart (S-061) als Segmente.
+private struct FontRow: View {
+    @Environment(AppModel.self) private var model
+    let cards: [Card]
+
+    var body: some View {
+        let fonts = Set(cards.filter { CardFont.applies(to: $0.kind) }.map(\.font))
+        Picker("Schrift", selection: Binding(
+            get: { fonts.count == 1 ? CardFont.named(fonts.first ?? "") : nil },
+            set: { if let f = $0 { model.canvas?.setFont(f) } })) {
+            ForEach(CardFont.allCases, id: \.self) { f in
+                Text(f.title).tag(Optional(f))
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+    }
+}
+
+/// Form einer Formkarte (S-060).
+private struct ShapeRow: View {
+    @Environment(AppModel.self) private var model
+    let card: Card
+
+    var body: some View {
+        Picker("Form", selection: Binding(
+            get: { ShapeKind.named(card.shape) },
+            set: { model.canvas?.setShape($0) })) {
+            ForEach(ShapeKind.allCases, id: \.self) { s in
+                Label(s.title, systemImage: s.symbol).tag(s)
+            }
+        }
+    }
+}
+
+/// Emoji eines Stickers (S-059).
+private struct StickerRow: View {
+    @Environment(AppModel.self) private var model
+    let card: Card
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(28), spacing: Space.xs), count: 6), spacing: Space.xs) {
+            ForEach(StickerSet.all, id: \.self) { emoji in
+                Button {
+                    model.canvas?.setSticker(card.uid, emoji)
+                } label: {
+                    Text(emoji)
+                        .font(.system(size: 18))
+                        .frame(width: 28, height: 28)
+                        .background(RoundedRectangle(cornerRadius: 8)
+                            .fill(card.text == emoji ? Color.accentColor.opacity(0.25) : .clear))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(emoji)
+            }
+        }
+        Button("Anderes Emoji …") { model.canvas?.showStickerPicker(for: card.uid) }
     }
 }

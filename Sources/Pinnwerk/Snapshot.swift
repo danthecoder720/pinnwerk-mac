@@ -39,7 +39,9 @@ enum Snapshot {
                     try? await Task.sleep(for: .seconds(0.8))
                     // Ein Dialog ist ein eigenes Fenster: dann ihn fotografieren.
                     let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
-                    if let main, main.attachedSheet != nil {
+                    if page == .einstellungenSicherung, let settings = SnapshotPage.settingsWindow {
+                        capture(to: "\(dir)/\(page.rawValue)-\(mode).png", window: settings)
+                    } else if let main, main.attachedSheet != nil {
                         captureRegion(of: main, to: "\(dir)/\(page.rawValue)-\(mode).png")
                     } else {
                         capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
@@ -147,6 +149,11 @@ enum SnapshotPage: String, CaseIterable {
     case planen = "planen"
     case farbkarte = "farbkarte"
     case aufgabenBearbeiten = "aufgaben-bearbeiten"
+    case papierkorb = "papierkorb"
+    case einstellungenSicherung = "einstellungen-sicherung"
+    case gestalten = "gestalten"
+    case hintergrund = "hintergrund"
+    case hintergrundBild = "hintergrund-bild"
 
     func prepare(_ model: AppModel) {
         let boards = model.boards()
@@ -261,6 +268,27 @@ enum SnapshotPage: String, CaseIterable {
             canvas?.setViewport(self != .farbkarte ? Viewport(centerX: 250, centerY: 250, zoom: 0.9) : Viewport(centerX: 790, centerY: 280, zoom: 1))
             focus(canvas)
             if self == .aufgabenBearbeiten, let target { canvas?.beginEditing(target.uid) }
+        case .gestalten, .hintergrund:
+            // S-058 bis S-061: Karo auf Blau, Formen, Sticker, Schriften; Informationsbereich offen.
+            let design = boards.first { $0.name == SeedData.designBoardName }
+            model.selectedBoard = design?.uid
+            canvas?.show(design)
+            model.inspectorOpen = true
+            canvas?.setViewport(Viewport(centerX: 330, centerY: 200, zoom: 0.62))
+            if self == .gestalten, let bubble = design?.cards.first(where: { $0.kind == .shape && $0.shape == ShapeKind.bubble.rawValue }) {
+                canvas?.select([bubble.uid])
+            }
+            focus(canvas)
+        case .hintergrundBild:
+            // S-058: Hintergrundbild, fest am Fenster.
+            model.selectedBoard = boards.first { $0.name == SeedData.readingBoardName }?.uid
+        case .papierkorb:
+            // S-055: Sheet mit einem Board und zwei Karten-Einträgen aus den Beispieldaten.
+            model.trashOpen = true
+        case .einstellungenSicherung:
+            // S-056, S-057: Einstellungen mit drei Sicherungen im Testordner.
+            writeSampleAutoBackups(model)
+            model.openSettingsWindow?()
         case .medien:
             // S-047 bis S-049: Linkvorschau, Audiokarte (spielt, 40 %) und Spotify-Karte.
             // Der Zustand „spielt“ ist nur vorgegeben, es erklingt nichts.
@@ -274,6 +302,29 @@ enum SnapshotPage: String, CaseIterable {
             }
             focus(canvas)
         }
+    }
+
+    /// Drei Sicherungen im Testordner: heute (echt) und zwei Kopien mit älterem Namen und Datum.
+    private func writeSampleAutoBackups(_ model: AppModel) {
+        let folder = Store.defaultAutoBackupFolder
+        guard Store.isOverridden, let manifest = try? Backup.manifest(from: model.container.mainContext) else { return }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let now = Date.now
+        guard case .written(let today) = AutoBackup.run(manifest, images: model.images, audio: model.audio, folder: folder,
+                                                       force: true, now: now, discard: { _ in }) else { return }
+        for days in [1, 2] {
+            let date = now.addingTimeInterval(-Double(days) * 86_400)
+            let copy = folder.appending(path: AutoBackup.fileName(for: date))
+            try? FileManager.default.removeItem(at: copy)
+            try? FileManager.default.copyItem(at: today, to: copy)
+            try? FileManager.default.setAttributes([.modificationDate: date.addingTimeInterval(-3 * 3600)], ofItemAtPath: copy.path)
+        }
+        model.autoBackupSettingsVersion += 1
+    }
+
+    /// Das Einstellungsfenster, wenn es offen ist.
+    static var settingsWindow: NSWindow? {
+        NSApp.windows.first { $0.isVisible && ($0.identifier?.rawValue.localizedCaseInsensitiveContains("settings") == true || $0.title == "Sicherung") }
     }
 
     /// Eine echte Sicherung der Beispieldaten, geöffnet wie beim Import.
@@ -308,6 +359,8 @@ enum SnapshotPage: String, CaseIterable {
         model.importPhase = nil
         model.inboxOpen = false
         model.inspectorOpen = false
+        model.trashOpen = false
+        SnapshotPage.settingsWindow?.close()
         model.player.inject(nil)
         if model.arrowMode { model.canvas?.setArrowMode(false) }
         if model.drawMode { model.canvas?.setDrawMode(false) }

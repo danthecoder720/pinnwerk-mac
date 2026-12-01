@@ -31,6 +31,9 @@ struct PinnwerkCommands: Commands {
                 .disabled(!hasBoard)
             Button("Sicherung importieren …") { model.chooseBackupToImport() }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
+            Button("Jetzt sichern") { model.runAutoBackup(force: true) }
+            Divider()
+            Button("Papierkorb …") { model.trashOpen = true }
         }
         // Bearbeiten: Widerrufen, Wiederholen, Ausschneiden, Kopieren, Einsetzen, Löschen und
         // Alles auswählen liefert das System; sie gehen über die Fläche (undo:, cut:, copy: …).
@@ -62,6 +65,14 @@ struct PinnwerkCommands: Commands {
             Button("Neue Farbkarte") { model.canvas?.use(.swatch) }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
                 .disabled(!hasBoard)
+            Menu("Neue Form") {
+                ForEach(ShapeKind.allCases, id: \.self) { shape in
+                    Button(shape.title) { _ = model.canvas?.createShape(shape) }
+                }
+            }
+            .disabled(!hasBoard)
+            Button("Neuer Sticker") { model.canvas?.use(.sticker) }
+                .disabled(!hasBoard)
             Button("Bild hinzufügen …") { model.canvas?.chooseImages() }
                 .keyboardShortcut("b", modifiers: [.command, .shift])
                 .disabled(!hasBoard)
@@ -91,6 +102,12 @@ struct PinnwerkCommands: Commands {
                 Button("Ohne Farbe") { model.canvas?.setColor(nil) }
                 ForEach(CardColor.allCases, id: \.self) { color in
                     Button(color.title) { model.canvas?.setColor(color) }
+                }
+            }
+            .disabled(!hasSelection)
+            Menu("Schrift") {
+                ForEach(CardFont.allCases, id: \.self) { font in
+                    Button(font.title) { model.canvas?.setFont(font) }
                 }
             }
             .disabled(!hasSelection)
@@ -132,6 +149,8 @@ struct PinnwerkCommands: Commands {
                 .disabled(!hasBoard)
             Button("Alles zeigen") { model.canvas?.zoomToFit() }
                 .keyboardShortcut("9")
+                .disabled(!hasBoard)
+            BackgroundMenu(model: model)
                 .disabled(!hasBoard)
             Divider()
             Button("Übergeordnetes Board") { model.openParent() }

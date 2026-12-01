@@ -12,7 +12,7 @@ struct ToolRail: View {
         VStack(spacing: Space.xs) {
             ForEach(BoardCanvasView.Tool.allCases) { tool in
                 ToolButton(tool: tool)
-                if tool == .tasks || tool == .pen || tool == .column {
+                if tool == .sticker || tool == .pen || tool == .column {
                     Divider().frame(width: 32).padding(.vertical, Space.xs)
                 }
             }
@@ -50,7 +50,7 @@ private struct ToolButton: View {
                 .font(.system(size: 10))
                 .foregroundStyle(.primary)
         }
-        .frame(width: 48, height: 44)
+        .frame(width: 48, height: 40)
         .background(active ? Color.accentColor.opacity(0.18) : hovering ? Color.primary.opacity(0.08) : .clear,
                     in: .rect(cornerRadius: Space.sm))
         .contentShape(.rect)
@@ -77,6 +77,15 @@ private struct ToolButton: View {
                     }
                 }
                 .accessibilityAction(named: "Farbe wählen") {}
+        case .shape:
+            // Klick: die zuletzt gewählte Form; Rechtsklick wählt eine andere (S-060).
+            base
+                .onDrag { NSItemProvider(object: tool.dragString as NSString) }
+                .contextMenu {
+                    ForEach(ShapeKind.allCases, id: \.self) { shape in
+                        Button(shape.title, systemImage: shape.symbol) { model.canvas?.createShape(shape) }
+                    }
+                }
         default:
             base.onDrag { NSItemProvider(object: tool.dragString as NSString) }
         }
@@ -221,6 +230,8 @@ private struct InboxRow: View {
         case .audio: "music.note"
         case .tasks: "checklist"
         case .swatch: "paintpalette"
+        case .sticker: "face.smiling"
+        case .shape: ShapeKind.named(card.shape).symbol
         }
     }
 
@@ -236,6 +247,8 @@ private struct InboxRow: View {
         case .audio: card.text.isEmpty ? "Audio" : card.text
         case .tasks: TaskList.decode(card.items).first?.text ?? "Aufgabenliste"
         case .swatch: card.text.isEmpty ? card.swatch : card.text
+        case .sticker: "Sticker \(card.text)"
+        case .shape: card.text.split(separator: "\n").first.map(String.init) ?? ShapeKind.named(card.shape).title
         }
     }
 }

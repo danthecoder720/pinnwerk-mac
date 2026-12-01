@@ -21,7 +21,7 @@ extension BoardCanvasView {
 
     /// Die Werkzeuge der Werkzeugleiste links (S-031).
     enum Tool: String, CaseIterable, Identifiable {
-        case text, note, tasks, arrow, pen, board, column, link, image, audio, swatch
+        case text, note, tasks, shape, sticker, arrow, pen, board, column, link, image, audio, swatch
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -36,6 +36,8 @@ extension BoardCanvasView {
             case .audio: "Audio"
             case .tasks: "Aufgaben"
             case .swatch: "Farbe"
+            case .shape: "Form"
+            case .sticker: "Sticker"
             }
         }
         var symbol: String {
@@ -51,6 +53,8 @@ extension BoardCanvasView {
             case .audio: "music.note"
             case .tasks: "checklist"
             case .swatch: "paintpalette"
+            case .shape: "circle.square"
+            case .sticker: "face.smiling"
             }
         }
         var help: String {
@@ -66,6 +70,8 @@ extension BoardCanvasView {
             case .audio: "Ein Lied oder eine Audiodatei auf das Board holen (⇧⌘T). Zum Ablegen auf die Fläche ziehen."
             case .tasks: "Eine Aufgabenliste anlegen, eine Aufgabe pro Zeile (⇧⌘C). Zum Ablegen auf die Fläche ziehen."
             case .swatch: "Eine Farbe als Karte ablegen, mit HEX, RGB oder HSL (⇧⌘R). Zum Ablegen auf die Fläche ziehen."
+            case .shape: "Einen Kreis, ein Rechteck, eine Wolke oder eine Sprechblase mit Text anlegen. Rechtsklick wählt die Form."
+            case .sticker: "Ein Emoji als Sticker auf das Board legen. Zum Ablegen auf die Fläche ziehen."
             }
         }
         /// Farbe des Symbols in der Werkzeugleiste (Phase 10). Text bleibt neutral.
@@ -82,6 +88,8 @@ extension BoardCanvasView {
             case .audio: .coral
             case .tasks: .sage
             case .swatch: .lavender
+            case .shape: .sky
+            case .sticker: .sand
             }
         }
         /// Kennung beim Ziehen aus der Werkzeugleiste.
@@ -440,6 +448,10 @@ extension BoardCanvasView {
     func deleteFromInbox(_ id: UUID) {
         guard let card = liveBoardCards.first(where: { $0.uid == id && $0.inInbox }) else { return }
         let before = trackAll()
+        if let context = card.modelContext {
+            Trash.add(cards: [card], from: board, in: context)
+            model?.trashVersion += 1
+        }
         card.modelContext?.delete(card)
         model?.scheduleSave()
         registerDiff("Löschen", before: before)
@@ -643,6 +655,10 @@ extension BoardCanvasView {
             createTaskList(at: point)
         case .swatch:
             createSwatch(at: point)
+        case .shape:
+            createShape(model?.lastShape ?? .rectangle, at: point)
+        case .sticker:
+            createSticker(StickerSet.standard, at: point, choose: true)
         }
     }
 

@@ -123,7 +123,7 @@ func planningSurvivesCopies() throws {
     #expect(TaskList.decode(copy.items) == items)
     #expect(CardClipboard.plainText([CardSnapshot(list), CardSnapshot(swatch)]) == "☑ Zelt\n☐ Kocher\n\nHimmel rgb(74, 144, 217)")
     let manifest = try JSONDecoder().decode(Backup.Manifest.self, from: JSONEncoder().encode(Backup.manifest(from: context)))
-    #expect(manifest.version == 6)
+    #expect(manifest.version == 7)
     let result = try Backup.apply(manifest, imageMapping: [:], mode: .add, in: context)
     let restored = try #require(CardHistory.board(result.boardIDs[0], in: context))
     #expect(restored.cards.first { $0.kind == .tasks }.map { TaskList.decode($0.items) } == items)

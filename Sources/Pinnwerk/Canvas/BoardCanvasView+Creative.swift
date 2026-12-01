@@ -217,7 +217,7 @@ extension BoardCanvasView {
         selection.filter { id in
             if arrows[id] != nil { return true }
             guard let kind = cards[id]?.kind else { return false }
-            return [.text, .link, .column, .stroke, .audio, .tasks].contains(kind)
+            return [.text, .link, .column, .stroke, .audio, .tasks, .shape].contains(kind)
         }
     }
 
@@ -308,7 +308,8 @@ extension BoardCanvasView {
     func shortName(of id: UUID?) -> String {
         guard let id, let card = cards[id] ?? liveBoardCards.first(where: { $0.uid == id }) else { return "?" }
         let raw: String = switch card.kind {
-        case .text, .column: card.text
+        case .text, .column, .shape: card.text
+        case .sticker: "Sticker \(card.text)"
         case .link: LinkAddress.displayTitle(title: card.linkTitle, address: card.linkURL)
         case .image: card.text.isEmpty ? "Bild" : card.text
         case .board, .shortcut: target(of: card)?.name ?? "Board"

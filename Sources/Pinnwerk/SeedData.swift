@@ -67,8 +67,38 @@ enum SeedData {
         }
         insertCreative(model: model, sortIndex: boards.count)
         insertPlanning(model: model, sortIndex: boards.count + 1)
+        insertDesign(model: model, sortIndex: boards.count + 2)
+        try? context.save()
+        insertTrash(model: model)
         try? context.save()
         model.selectedBoard = model.topBoards().first?.uid
+    }
+
+    /// Papierkorb (S-054, S-055): ein gelöschtes Board und gelöschte Karten von „Küche“,
+    /// vor einer Stunde, vor 3 und vor 26 Tagen gelöscht.
+    private static func insertTrash(model: AppModel, now: Date = .now) {
+        let context = model.container.mainContext
+        let day: TimeInterval = 86_400
+        let old = Board(name: "Flohmarkt Frühjahr", sortIndex: 99)
+        context.insert(old)
+        for (i, text) in ["Stand anmelden", "Preise schreiben", "Kisten vom Dachboden"].enumerated() {
+            let card = Card(kind: .text, x: Double(i) * 240, y: 0)
+            card.text = text
+            context.insert(card)
+            card.board = old
+        }
+        Trash.add(board: old, in: context, now: now - 3 * day)
+        context.delete(old)
+        guard let kitchen = model.boards().first(where: { $0.name == "Küche" }) else { return }
+        for (text, age) in [("Einkaufsliste für Samstag\nTomaten, Basilikum", 3600.0), ("Rezept Pfannkuchen", 26 * day)] {
+            let card = Card(kind: .text, x: 0, y: 200)
+            card.text = text
+            context.insert(card)
+            card.board = kitchen
+            Trash.add(cards: [card], from: kitchen, in: context, now: now - age)
+            context.delete(card)
+        }
+        model.trashVersion += 1
     }
 
     static let nestedBoardName = "Norwegen"
@@ -289,6 +319,77 @@ enum SeedData {
         }
         stroke(waves, .marker, .sky)
         insertListening(add: add, model: model)
+    }
+
+    static let designBoardName = "Ideenwand"
+    static let designCenter = (x: 360.0, y: 210.0)
+    static let readingBoardName = "Lesestoff"
+
+    /// Gestalten (S-058 bis S-061): ein Board mit Karo auf hellblauem Grund, Formen mit Text,
+    /// Sticker und Karten in Handschrift, Serif und Mono. „Lesestoff“ bekommt ein Hintergrundbild.
+    private static func insertDesign(model: AppModel, sortIndex: Int) {
+        let context = model.container.mainContext
+        let board = Board(name: designBoardName, sortIndex: sortIndex)
+        board.viewportX = designCenter.x
+        board.viewportY = designCenter.y
+        board.background = BoardPattern.grid.rawValue
+        board.backgroundColor = CardColor.sky.rawValue
+        board.symbol = "lightbulb"
+        board.color = CardColor.sky.rawValue
+        context.insert(board)
+        var z = 0
+        func add(_ card: Card) -> Card {
+            card.zIndex = z
+            z += 1
+            context.insert(card)
+            card.board = board
+            return card
+        }
+        func shape(_ kind: ShapeKind, _ text: String, _ color: CardColor?, _ x: Double, _ y: Double, font: CardFont = .system) -> Card {
+            let size = kind.defaultSize
+            let card = Card(kind: .shape, x: x, y: y, width: size.width, height: size.height)
+            card.shape = kind.rawValue
+            card.text = text
+            card.color = color?.rawValue ?? ""
+            card.font = font.rawValue
+            return add(card)
+        }
+        func text(_ t: String, _ font: CardFont, _ x: Double, _ y: Double, _ w: Double, _ h: Double, color: CardColor? = nil) -> Card {
+            let card = Card(kind: .text, x: x, y: y, width: w, height: h)
+            card.text = t
+            card.font = font.rawValue
+            card.color = color?.rawValue ?? ""
+            return add(card)
+        }
+        func sticker(_ emoji: String, _ x: Double, _ y: Double) {
+            let size = StickerSet.defaultSize
+            let card = Card(kind: .sticker, x: x, y: y, width: size.width, height: size.height)
+            card.text = emoji
+            _ = add(card)
+        }
+        let cloud = shape(.cloud, "Was machen wir im Sommer?", .sand, 0, 0, font: .hand)
+        let bubble = shape(.bubble, "Lass uns zelten!", .coral, 300, 20, font: .hand)
+        _ = shape(.circle, "Ziel: Juli", .sage, 560, 0)
+        _ = shape(.rectangle, "Budget klären", nil, 300, 220)
+        _ = text("Notizen vom Telefonat\nAnna kann ab dem 12., Ben erst später", .hand, 0, 200, 240, 96, color: .lavender)
+        _ = text("„Der Weg ist das Ziel.“", .serif, 560, 210, 200, 60)
+        _ = text("zelt.pdf  12 MB\nkarte.gpx  1 MB", .mono, 560, 300, 200, 64)
+        sticker("☀️", 220, -40)
+        sticker("🏕️", 470, 140)
+        sticker("⭐️", 130, 310)
+        let arrow = add(Card(kind: .arrow, x: 0, y: 0, width: 1, height: 1))
+        arrow.fromCard = cloud.uid
+        arrow.toCard = bubble.uid
+
+        // Hintergrundbild für „Lesestoff“ (Leer, damit nur das Bild wirkt).
+        if let reading = model.boards().first(where: { $0.name == readingBoardName }) {
+            let file = FileManager.default.temporaryDirectory.appending(path: "Pinnwerk-Seed-Papier-\(UUID().uuidString).jpg")
+            if TestImages.write(to: file, width: 1600, height: 1000, hue: 0.12), let item = try? model.images.importFile(at: file) {
+                reading.backgroundImage = item.fileName
+                reading.background = BoardPattern.plain.rawValue
+            }
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 
     static let previewTitle = "Zeltplatz am Seeufer"

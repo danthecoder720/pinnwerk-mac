@@ -25,7 +25,9 @@ verwendet Pinnwerk Apples deutsche Standardwörter.
 | Auswahlrahmen | Rechteck, das man auf freier Fläche aufzieht, um Karten auszuwählen | Lasso, Gummiband |
 | Griff | Ecke unten rechts an einer ausgewählten Karte zum Ändern der Größe | Anfasser, Handle |
 | Sicherung | Eine `.pinnwerk-backup`-Datei mit allen Boards und Bildern | Backup, Export-Datei, Archiv |
-| Automatische Sicherung | Sicherung, die Pinnwerk vor „Ersetzen“ selbst im Ordner „Sicherungen“ anlegt | Wiederherstellungspunkt |
+| Automatische Sicherung | Tägliche Sicherung in den Ordner aus den Einstellungen („Automatische Sicherung JJJJ-MM-TT“), die letzten 14 bleiben | Backup, Wiederherstellungspunkt |
+| Sicherung vor dem Ersetzen | Sicherung, die Pinnwerk vor „Ersetzen“ selbst im Ordner „Sicherungen“ anlegt | Wiederherstellungspunkt |
+| Papierkorb | Hier liegen gelöschte Karten und Boards 30 Tage lang. Nicht zu verwechseln mit dem Papierkorb des Macs (dorthin kommen nur ungenutzte Bilddateien und alte automatische Sicherungen) | Archiv, Gelöscht |
 | Hinweis | Kurze Meldung unten auf der Fläche, verschwindet nach 4 Sekunden | Toast, Banner, Popup |
 | Unterboard | Ein Board, das als Board-Karte in einem anderen Board liegt | Ordner, Unterseite, Kind-Board |
 | Board-Karte | Karte, die ein Unterboard zeigt (Name, Zahl der Karten); Doppelklick öffnet es | Ordnerkarte, Link |
@@ -64,7 +66,10 @@ verwendet Pinnwerk Apples deutsche Standardwörter.
 | Bewegen | Karten an eine andere Stelle ziehen oder per Pfeiltaste schieben (im Widerrufen-Menü: „Bewegen“) | Verschieben (das ist für die Fläche reserviert) |
 | Verschieben | Den Ausschnitt der Fläche bewegen (Trackpad, Mausrad, Leertaste) | Scrollen, Pannen |
 | Größe ändern | Karte über den Griff größer oder kleiner ziehen | Skalieren |
-| Löschen | Karten oder ein Board entfernen. Karten: per ⌘Z zurückholbar. Board: endgültig, deshalb mit Rückfrage | Entfernen, In den Papierkorb |
+| Löschen | Karten oder ein Board in den Papierkorb legen. Karten: auch per ⌘Z zurückholbar. Board: mit Rückfrage, Knopf „In den Papierkorb“ | Entfernen |
+| Zurücklegen | Einen Eintrag aus dem Papierkorb wieder an seinen Platz legen | Wiederherstellen, Rückgängig |
+| Endgültig löschen … | Einen Eintrag aus dem Papierkorb entfernen, mit Rückfrage | Vernichten |
+| Papierkorb leeren … | Alle Einträge endgültig löschen, mit Rückfrage | Leeren, Alles löschen |
 | Ausschneiden / Kopieren / Einsetzen | Apples Standardwörter für ⌘X / ⌘C / ⌘V | Einfügen (für ⌘V) |
 | Duplizieren | Auswahl versetzt verdoppeln (⌘D) | Klonen, Vervielfältigen |
 | Widerrufen / Wiederholen | ⌘Z / ⇧⌘Z | Rückgängig, Undo, Redo |
@@ -100,9 +105,17 @@ verwendet Pinnwerk Apples deutsche Standardwörter.
 | Farbwert kopieren / Kopieren (Farbkarte) | Den Farbwert im gewählten Format als Text kopieren | Code kopieren |
 | Informationsbereich / Informationen einblenden | Bereich rechts mit den Einstellungen der Auswahl (⌥⌘I) | Inspektor, Seitenleiste rechts, Details |
 | Sicherung exportieren … | Alle Boards in eine Sicherung schreiben | Backup erstellen, Speichern unter |
-| Sicherung importieren … | Eine Sicherung einlesen | Wiederherstellen, Laden |
+| Sicherung importieren … | Eine Sicherung einlesen | Laden |
+| Wiederherstellen … | In den Einstellungen eine Sicherung aus der Liste einlesen; öffnet „Sicherung importieren“ | Laden, Zurückspielen |
+| Jetzt sichern | Die automatische Sicherung sofort schreiben (Ablage-Menü, Einstellungen) | Backup jetzt |
 | Hinzufügen (Import) | Boards der Sicherung zu den vorhandenen dazunehmen | Zusammenführen |
 | Ersetzen (Import) | Alle vorhandenen Boards durch die der Sicherung ersetzen | Überschreiben |
+| Hintergrund | Muster, Farbe und Bild der Fläche eines Boards | Hintergrundbild allein, Thema, Tapete |
+| Muster | Punkte, Linien, Karo oder Leer auf der Fläche | Raster, Gitter |
+| Sticker | Ein Emoji als frei platzierbare Karte ohne Kartenhintergrund | Aufkleber, Emoji-Karte |
+| Emoji ändern … | Das Emoji eines Stickers wählen | Sticker bearbeiten |
+| Form / Neue Form | Karte in Kreis-, Rechteck-, Wolken- oder Sprechblasenform mit Text darin | Figur, Shape |
+| Schrift | Standard, Handschrift, Serif oder Mono für den Text einer Karte | Font, Schriftart (nur im Fließtext) |
 
 ## Schreibregeln
 - Deutsch: Knöpfe und Menüs in normaler deutscher Schreibung, keine englische Großschreibung jedes Wortes.

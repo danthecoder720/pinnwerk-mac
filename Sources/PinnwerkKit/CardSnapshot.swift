@@ -37,6 +37,9 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
     public var items: Data = Data()
     public var swatch: String = ""
     public var swatchFormat: String = ""
+    /// Ab Schema 8: Schriftart und Form (S-060, S-061).
+    public var font: String = ""
+    public var shape: String = ""
 
     public init(_ card: Card) {
         uid = card.uid
@@ -69,6 +72,8 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         items = card.items
         swatch = card.swatch
         swatchFormat = card.swatchFormat
+        font = card.font
+        shape = card.shape
     }
 
     /// Liest auch Karten aus Sicherungen und der Zwischenablage von Version 1, ohne die neuen Felder.
@@ -104,6 +109,8 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         items = try c.decodeIfPresent(Data.self, forKey: .items) ?? Data()
         swatch = try c.decodeIfPresent(String.self, forKey: .swatch) ?? ""
         swatchFormat = try c.decodeIfPresent(String.self, forKey: .swatchFormat) ?? ""
+        font = try c.decodeIfPresent(String.self, forKey: .font) ?? ""
+        shape = try c.decodeIfPresent(String.self, forKey: .shape) ?? ""
     }
 
     public var kind: CardKind { CardKind(rawValue: kindRaw) ?? .text }
@@ -139,6 +146,8 @@ public struct CardSnapshot: Codable, Equatable, Sendable {
         if card.items != items { card.items = items }
         if card.swatch != swatch { card.swatch = swatch }
         if card.swatchFormat != swatchFormat { card.swatchFormat = swatchFormat }
+        if card.font != font { card.font = font }
+        if card.shape != shape { card.shape = shape }
     }
 }
 
@@ -227,7 +236,7 @@ public enum CardClipboard {
             case .link:
                 let title = card.linkTitle.trimmingCharacters(in: .whitespacesAndNewlines)
                 return title.isEmpty ? card.linkURL : "\(title)\n\(card.linkURL)"
-            case .column, .board: return card.text.isEmpty ? nil : card.text
+            case .column, .board, .shape, .sticker: return card.text.isEmpty ? nil : card.text
             case .audio: return card.artist.isEmpty ? card.text : "\(card.text) – \(card.artist)"
             case .tasks:
                 let lines = TaskList.decode(card.items).map { "\($0.done ? "☑" : "☐") \($0.text)" }
